@@ -242,7 +242,7 @@ form fieldset.dt legend{font-size:14px;color:var(--mute);font-weight:500;padding
 const SB_URL='https://ewznnpitzztzboorjfni.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV3em5ucGl0enp0emJvb3JqZm5pIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc3ODE2NjAsImV4cCI6MjExMzM1NzY2MH0.5OAB6-rp6z6CkVRWqB-1q4D51x_LdNihxQWL1deQA44';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-let P={},ready=false,collapsed=new Set(),zoom=1,editId=null,afterSave=null,curInfo=null,admin=null,returnTo=null;
+let P={},ready=false,collapsed=new Set(),zoom=1,editId=null,afterSave=null,curInfo=null,admin=null,returnTo=null,delPending=null;
 try{collapsed=new Set(JSON.parse(localStorage.getItem('ftree.collapsed')||'[]'))}catch(e){}
 try{admin=sessionStorage.getItem('ftree.adm')}catch(e){}
 
@@ -340,8 +340,14 @@ function kidsToLink(p){
   const b=allKids(p.id).filter(k=>lacks(k,s.gender));if(b.length)return {parent:s,kids:b,partner:p};
   return null;
 }
+function whoIs(p){
+  const parts=[];
+  const f=P[p.fatherId];if(f)parts.push((p.gender==='f'?'بنت ':'ابن ')+nasab(f).split(' ').slice(0,3).join(' '));
+  const sp=spouses(p);if(sp.length)parts.push((p.gender==='f'?'زوجة ':'زوج ')+sp.map(x=>x.name).join(' و'));
+  return p.name+(parts.length?' ('+parts.join('، ')+')':'');
+}
 function openInfo(id){
-  const p=P[id];if(!p){$('info').close();return}curInfo=id;
+  const p=P[id];if(!p){$('info').close();return}if(curInfo!==id)delPending=null;curInfo=id;
   $('iName').textContent=p.name;if(p.death)$('iName').insertAdjacentHTML('beforeend',`<span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`);$('iNasab').textContent=nasab(p);
   const f=P[p.fatherId],m=P[p.motherId];
   const sibs=all().filter(s=>s.id!==p.id&&((p.fatherId&&s.fatherId===p.fatherId)||(p.motherId&&s.motherId===p.motherId))).sort(byAge);
@@ -353,7 +359,7 @@ function openInfo(id){
   <div class="rel"><h3>الأبناء (${allKids(p.id).length})</h3>${chips(allKids(p.id))}</div>
   <div class="rel"><h3>الإخوة (${sibs.length})</h3>${chips(sibs)}</div>
   ${(()=>{const L=kidsToLink(p);return L?`<button class="btn-gold" style="width:100%;margin-top:10px" data-act="linkkids">اربط ${esc(L.parent.name)} ${L.parent.gender==='f'?'كأم':'كأب'} لأبناء ${esc(L.partner.name)} (${L.kids.length})</button>`:''})()}
-  <div class="acts">${admin?'<button data-act="edit">تعديل</button>':''}<button data-act="child">+ ابن / ابنة</button><button data-act="spouse">+ ${p.gender==='f'?'زوج':'زوجة'}</button>${!f?'<button data-act="father">+ الأب</button>':''}${!m?'<button data-act="mother">+ الأم</button>':''}<button data-act="branch">عرض فرعه</button>${admin?'<button class="danger" data-act="del">حذف</button>':''}</div>`;
+  <div class="acts">${admin?'<button data-act="edit">تعديل</button>':''}<button data-act="child">+ ابن / ابنة</button><button data-act="spouse">+ ${p.gender==='f'?'زوج':'زوجة'}</button>${!f?'<button data-act="father">+ الأب</button>':''}${!m?'<button data-act="mother">+ الأم</button>':''}<button data-act="branch">عرض فرعه</button>${admin?(delPending===p.id?`<button class="danger sure" data-act="del">تأكيد حذف ${esc(whoIs(p))}</button><button data-act="nodel">إلغاء</button>`:'<button class="danger" data-act="del">حذف</button>'):''}</div>`;
   if(!$('info').open)$('info').showModal();
 }
 
@@ -398,6 +404,7 @@ $('pForm').addEventListener('submit',async e=>{
 
 async function act(a,p){
   returnTo=p.id;
+  if(a==='nodel'){delPending=null;openInfo(p.id);return}
   if(a==='edit')openForm(p.id);
   if(a==='linkkids'){const L=kidsToLink(p);if(!L)return;try{for(const k of L.kids)await rpc('link_parent',{child:k.id,parent:L.parent.id});toast('تم ربط '+L.kids.length+' من الأبناء بـ '+L.parent.name);await load();openInfo(p.id)}catch(e){toast('تعذّر الربط، حاول تاني')}}
   if(a==='child'){const sp=spouses(p);const other=sp.length===1?sp[0].id:null;openForm(null,p.gender==='f'?{motherId:p.id,fatherId:other}:{fatherId:p.id,motherId:other})}
@@ -405,9 +412,8 @@ async function act(a,p){
   if(a==='father'||a==='mother')openForm(null,{gender:a==='father'?'m':'f'},async np=>{await rpc('link_parent',{child:p.id,parent:np.id})});
   if(a==='branch'){$('rootSel').insertAdjacentHTML('beforeend',`<option value="${esc(p.id)}">فرع ${esc(p.name)}</option>`);$('rootSel').value=p.id;$('info').close();render()}
   if(a==='del'){
-    const b=document.querySelector('[data-act=del]');
-    if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='اضغط مرة أخرى لتأكيد الحذف';return}
-    $('info').close();
+    if(delPending!==p.id){delPending=p.id;openInfo(p.id);return}
+    delPending=null;$('info').close();
     try{await rpc('admin_delete',{p:admin,pid:p.id});toast('تم حذف '+p.name);await load()}catch(e){toast('تعذّر الحذف')}
   }
 }
@@ -445,6 +451,7 @@ document.addEventListener('click',async e=>{
     try{await adminUpdate(a.id,{spouses:(a.spouses||[]).filter(s=>s!==b.id)});await adminUpdate(b.id,{spouses:(b.spouses||[]).filter(s=>s!==a.id)});await load();openInfo(a.id)}catch(err){toast('تعذّر فك الارتباط')}
   }
 });
+$('info').addEventListener('close',()=>{delPending=null});
 $('addBtn').onclick=()=>{returnTo=null;openForm(null)};
 $('admBtn').onclick=openAdmin;
 $('rootSel').onchange=render;
