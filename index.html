@@ -181,6 +181,7 @@ body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){
   <h2 id="dTitle">لوحة إحصائيات العيلة</h2>
   <p class="lede" id="dLede">الأرقام بتتحدث لوحدها مع كل إضافة.</p>
   <div class="kpis" id="dKpis"></div>
+  <div class="kpis" id="dKpis2"></div>
   <div class="cards">
     <div class="card"><h3>الأفراد في كل جيل</h3><p class="sub">الجيل الأول هو أقدم جد مسجّل</p><div class="bars" id="dGens"></div></div>
     <div class="card"><h3>ذكور وإناث</h3><p class="sub" id="dGenderSub"></p><div id="dGender"></div>
@@ -191,6 +192,15 @@ body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){
     <div class="card"><h3>آخر الإضافات</h3><p class="sub">أحدث الأسماء اللي اتضافت للشجرة</p><ul class="list" id="dRecent"></ul></div>
     <div class="card"><h3>مين بيضيف</h3><p class="sub">عدد الأفراد اللي ضافهم كل واحد</p><div class="bars" id="dBy"></div></div>
     <div class="card wide"><h3 id="dInTitle">متزوجين من العيلة نفسها</h3><p class="sub">الزوج والزوجة الاتنين من الشجرة، ومعاهم الجد المشترك بينهم</p><ul class="list" id="dIn"></ul></div>
+    <div class="card"><h3>أكبر ذرية</h3><p class="sub">عدد الأبناء والأحفاد وأحفاد الأحفاد لكل واحد</p><div class="bars" id="dDesc"></div></div>
+    <div class="card"><h3>حجم الأسر</h3><p class="sub">كام أب أو أم عنده العدد ده من الأبناء</p><div class="bars" id="dFam"></div></div>
+    <div class="card"><h3>أكثر أسماء الرجالة تكرارًا</h3><p class="sub">كام واحد في العيلة شايل نفس الاسم</p><div class="bars" id="dNamesM"></div></div>
+    <div class="card"><h3>أكثر أسماء البنات تكرارًا</h3><p class="sub">كام واحدة في العيلة شايلة نفس الاسم</p><div class="bars" id="dNamesF"></div></div>
+    <div class="card"><h3>الجواز</h3><p class="sub">الزوجات والأزواج: من جوه العيلة ولا من برّه</p><div id="dMarr"></div></div>
+    <div class="card"><h3>الأعمار</h3><p class="sub" id="dAgeSub">للأحياء اللي متسجّل لهم سنة ميلاد</p><div class="bars" id="dAges"></div></div>
+    <div class="card"><h3>الأكبر والأصغر سنًا</h3><p class="sub">من الأحياء اللي متسجّل لهم تاريخ ميلاد</p><ul class="list" id="dOldYoung"></ul></div>
+    <div class="card"><h3>المواليد والوفيات على مر السنين</h3><p class="sub">بالعقد (كل 10 سنين)</p><div class="bars" id="dDecades"></div></div>
+    <div class="card wide"><h3>أطول نسب في الشجرة</h3><p class="sub" id="dLongSub"></p><p id="dLong" style="font-size:18px;font-weight:700;margin:0;line-height:1.9"></p></div>
     <div class="card wide"><h3>بيانات ناقصة</h3><p class="sub">كل ما تكمل البيانات دي، الشجرة تبقى أدق</p><div class="bars" id="dMissing"></div></div>
   </div>
 </div></section>
@@ -645,6 +655,36 @@ function renderDash(){
   const rel=c=>{if(!c)return 'مافيش جد مشترك متسجّل';const g=P[c.id];const t=c.da===2&&c.db===2?'ولاد عم أو خال':c.da===1&&c.db===1?'إخوات':c.sc===2?'قرابة قريبة':c.sc===3?'من نفس الجد التاني':'قرابة بعيدة';return t+' · الجد المشترك: '+short(g)};
   $('dInTitle').textContent='متزوجين من العيلة نفسها ('+pairs.length+')';
   $('dIn').innerHTML=pairs.length?pairs.sort((a,b)=>(a.c?.sc||99)-(b.c?.sc||99)).map(x=>`<li><span><button data-open="${esc(x.h.id)}">${esc(short(x.h))}</button> <small>و</small> <button data-open="${esc(x.w.id)}">${esc(short(x.w))}</button></span><small>${esc(rel(x.c))}</small></li>`).join(''):'<li><small>مفيش زيجات مسجّلة بين اتنين من العيلة لسه. اربطهم من زرار "ربط بزوجة من الشجرة".</small></li>';
+  // ---- extra stats
+  const desc=L.map(p=>({p,c:count(p.id)-1})).filter(x=>x.c>0).sort((a,b)=>b.c-a.c).slice(0,8),dm=desc[0]?.c||0;
+  $('dDesc').innerHTML=desc.length?desc.map(x=>bar(short(x.p),x.c,dm,'',x.p.id)).join(''):'<p class="note">—</p>';
+  const fam={};parents.forEach(p=>{const c=allKids(p.id).length,key=c>=8?'8+':String(c);fam[key]=(fam[key]||0)+1});
+  const fk=Object.keys(fam).sort((a,b)=>parseInt(a)-parseInt(b)),fm=Math.max(0,...Object.values(fam));
+  $('dFam').innerHTML=fk.length?fk.map(x=>bar(x+(x==='1'?' ابن':x==='2'?' ابنين':' أبناء'),fam[x],fm,'gold')).join(''):'<p class="note">—</p>';
+  const topNames=g=>{const m={};L.filter(p=>p.gender===g).forEach(p=>{const nm=p.name.trim();m[nm]=(m[nm]||0)+1});return Object.entries(m).filter(e=>e[1]>1).sort((a,b)=>b[1]-a[1]).slice(0,7)};
+  const nM=topNames('m'),nF=topNames('f');
+  $('dNamesM').innerHTML=nM.length?nM.map(([a,c])=>bar(a,c,nM[0][1])).join(''):'<p class="note">مفيش أسماء متكررة</p>';
+  $('dNamesF').innerHTML=nF.length?nF.map(([a,c])=>bar(a,c,nF[0][1],'rose')).join(''):'<p class="note">مفيش أسماء متكررة</p>';
+  const married=L.filter(p=>spouses(p).length);const inF=married.filter(p=>hasParents(p)&&spouses(p).some(hasParents)).length;
+  const outF=married.filter(p=>!hasParents(p)).length;
+  const mTot=inF+outF||1;
+  $('dMarr').innerHTML=`<div class="split"><div style="flex:${inF};background:var(--green)">${inF?Math.round(inF/mTot*100)+'%':''}</div><div style="flex:${outF};background:var(--gold);color:#1d1606">${outF?Math.round(outF/mTot*100)+'%':''}</div></div><div class="legend"><span><i style="background:var(--green)"></i>من جوه العيلة: ${inF} فرد</span><span><i style="background:var(--gold)"></i>من برّه العيلة: ${outF} فرد</span></div><p class="note" style="text-align:start;margin-top:10px">${parents.filter(p=>!spouses(p).length).length} أب أو أم ليهم أولاد ومش متسجّل ليهم زوج أو زوجة</p>`;
+  const withAge=L.filter(p=>!p.death&&p.birth).map(p=>({p,a:Math.floor((ageMonths(p)||0)/12)}));
+  const grp=[['أطفال (أقل من 13)',0,12],['مراهقين (13–19)',13,19],['شباب (20–39)',20,39],['كبار (40–59)',40,59],['فوق الـ 60',60,200]].map(([l,a,b])=>[l,withAge.filter(x=>x.a>=a&&x.a<=b).length]);
+  const gm=Math.max(0,...grp.map(x=>x[1]));
+  $('dAgeSub').textContent=`للأحياء اللي متسجّل لهم سنة ميلاد (${withAge.length} من ${alive})`;
+  $('dAges').innerHTML=withAge.length?grp.map(([l,c])=>bar(l,c,gm,'gold')).join(''):'<p class="note">لسه محدش متسجّل له سنة ميلاد</p>';
+  const ageS=x=>ageText(x.p)||x.a+' سنة';
+  const old=[...withAge].sort((a,b)=>ageMonths(b.p)-ageMonths(a.p)).slice(0,3),young=[...withAge].sort((a,b)=>ageMonths(a.p)-ageMonths(b.p)).slice(0,3);
+  $('dOldYoung').innerHTML=withAge.length?old.map(x=>`<li><span>الأكبر: <button data-open="${esc(x.p.id)}">${esc(short(x.p))}</button></span><small>${esc(ageS(x))}</small></li>`).join('')+young.filter(y=>!old.includes(y)).map(x=>`<li><span>الأصغر: <button data-open="${esc(x.p.id)}">${esc(short(x.p))}</button></span><small>${esc(ageS(x))}</small></li>`).join(''):'<li><small>سجّل سنين الميلاد عشان القسم ده يشتغل</small></li>';
+  const dec={};L.forEach(p=>{if(p.birth){const d=Math.floor(p.birth/10)*10;(dec[d]=dec[d]||{b:0,d:0}).b++}if(p.death){const d=Math.floor(p.death/10)*10;(dec[d]=dec[d]||{b:0,d:0}).d++}});
+  const dk=Object.keys(dec).map(Number).sort((a,b)=>a-b),dmx=Math.max(0,...dk.map(d=>Math.max(dec[d].b,dec[d].d)));
+  $('dDecades').innerHTML=dk.length?dk.map(d=>(dec[d].b?bar('مواليد '+d+'–'+(d+9),dec[d].b,dmx):'')+(dec[d].d?bar('وفيات '+d+'–'+(d+9),dec[d].d,dmx,'rose'):'')).join(''):'<p class="note">—</p>';
+  let longest=null,ld=0;L.forEach(p=>{let d=0,c=p,seen=new Set();while(c&&P[c.fatherId]&&!seen.has(c.id)){seen.add(c.id);c=P[c.fatherId];d++}if(d>ld){ld=d;longest=p}});
+  $('dLongSub').textContent=longest?`${ld+1} أجيال متصلة من الأب للجد`:'';
+  $('dLong').textContent=longest?(()=>{const out=[longest.name];let c=longest,seen=new Set();while(c&&P[c.fatherId]&&!seen.has(c.id)){seen.add(c.id);const f=P[c.fatherId];out.push((c.gender==='f'?'بنت ':'بن ')+f.name);c=f}return out.join(' ')})():'';
+  const complete=Math.round(L.filter(p=>p.birth&&(P[p.fatherId]||!hasParents(p))&&(P[p.motherId]||!hasParents(p))).length/n*100);
+  $('dKpis2').innerHTML=k(pairs.length,'زيجات من جوه العيلة')+k(dm,'أكبر ذرية لفرد واحد','gold')+k(withAge.length?Math.round(withAge.reduce((s,x)=>s+x.a,0)/withAge.length):'—','متوسط عمر الأحياء')+k(dead,'متوفّين','rose')+k(Object.keys(fam).length?Math.max(...parents.map(p=>allKids(p.id).length)):0,'أكبر عدد أبناء')+k(complete+'%','اكتمال البيانات','gold');
   const miss=[['من غير سنة ميلاد',L.filter(p=>!p.birth).length],['من غير شهر ميلاد',L.filter(p=>!p.birthMonth).length],['من غير اسم الأم',L.filter(p=>!P[p.motherId]&&hasParents(p)).length],['من غير مكان أو عمل',L.filter(p=>!p.place).length],['متجوّزين ومش متسجّل الزوج/ة',L.filter(p=>allKids(p.id).length&&!spouses(p).length).length]];
   $('dMissing').innerHTML=miss.map(([l,c])=>bar(l,c,n,'rose')).join('');
 }
