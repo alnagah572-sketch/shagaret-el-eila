@@ -248,6 +248,15 @@ form .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))
 label{display:flex;flex-direction:column;gap:4px;font-size:14px;color:var(--mute);font-weight:500}
 form input,form select,form textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:8px 12px;color:var(--ink)}
 form .full{grid-column:1/-1}
+.combo{position:relative}
+.combo select{display:none}
+.combo input{width:100%}
+.combo .cl{display:none;margin-top:4px;max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.combo.open .cl{display:block}
+.combo .cl button{display:block;width:100%;text-align:start;background:none;border-radius:0;min-height:42px;font-weight:500;border-bottom:1px solid var(--soft);padding:0 12px}
+.combo .cl button:hover,.combo .cl button:focus{background:var(--soft)}
+.combo .cl .none{padding:10px 12px;color:var(--mute);font-size:14px}
+.combo .clr{position:absolute;inset-inline-end:6px;top:6px;min-height:32px;height:32px;padding:0 10px;background:var(--soft);font-size:13px}
 form fieldset.dt{border:0;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 form fieldset.dt legend{font-size:14px;color:var(--mute);font-weight:500;padding:0;margin-bottom:4px}
 .fa{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
@@ -263,9 +272,9 @@ form fieldset.dt legend{font-size:14px;color:var(--mute);font-weight:500;padding
     <label class="full">الاسم<input id="f-name" required placeholder="مثال: محمد إبراهيم"></label>
     <label>النوع<select id="f-gender"><option value="m">ذكر</option><option value="f">أنثى</option></select></label>
     <label>المكان / العمل<input id="f-place"></label>
-    <label>الأب<select id="f-father"></select></label>
-    <label>الأم<select id="f-mother"></select></label>
-    <label class="full">ربط بزوج / زوجة<select id="f-spouse"></select></label>
+    <label>الأب<span class="combo" data-for="f-father"><input type="search" autocomplete="off" placeholder="اكتب الاسم للبحث…" aria-label="بحث"><button type="button" class="clr" hidden>مسح</button><select id="f-father"></select><span class="cl"></span></span></label>
+    <label>الأم<span class="combo" data-for="f-mother"><input type="search" autocomplete="off" placeholder="اكتب الاسم للبحث…" aria-label="بحث"><button type="button" class="clr" hidden>مسح</button><select id="f-mother"></select><span class="cl"></span></span></label>
+    <label class="full">ربط بزوج / زوجة<span class="combo" data-for="f-spouse"><input type="search" autocomplete="off" placeholder="اكتب الاسم للبحث…" aria-label="بحث"><button type="button" class="clr" hidden>مسح</button><select id="f-spouse"></select><span class="cl"></span></span></label>
     <fieldset class="full dt"><legend>تاريخ الميلاد</legend><select id="f-bmonth" aria-label="شهر الميلاد"><option value="">الشهر</option><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select><input id="f-birth" type="number" inputmode="numeric" min="1700" max="2100" placeholder="السنة" aria-label="سنة الميلاد"></fieldset>
     <fieldset class="full dt"><legend>تاريخ الوفاة (إن وجد)</legend><select id="f-dmonth" aria-label="شهر الوفاة"><option value="">الشهر</option><option value="1">يناير</option><option value="2">فبراير</option><option value="3">مارس</option><option value="4">أبريل</option><option value="5">مايو</option><option value="6">يونيو</option><option value="7">يوليو</option><option value="8">أغسطس</option><option value="9">سبتمبر</option><option value="10">أكتوبر</option><option value="11">نوفمبر</option><option value="12">ديسمبر</option></select><input id="f-death" type="number" inputmode="numeric" min="1700" max="2100" placeholder="السنة" aria-label="سنة الوفاة"></fieldset>
     <label class="full">ملاحظات<textarea id="f-notes" rows="2"></textarea></label>
@@ -450,7 +459,25 @@ function openInfo(id){
 }
 
 /* form */
-function opts(sel,list,val,empty){sel.innerHTML=`<option value="">${empty}</option>`+list.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(p=>`<option value="${esc(p.id)}">${esc(nasab(p).split(' ').slice(0,5).join(' '))}</option>`).join('');sel.value=val||''}
+function syncCombo(sel){const c=sel.closest('.combo');if(!c)return;const o=sel.options[sel.selectedIndex];const inp=c.querySelector('input');inp.value=sel.value&&o?o.text:'';c.querySelector('.clr').hidden=!sel.value;c.classList.remove('open')}
+function drawCombo(c){
+  const sel=c.querySelector('select'),q=c.querySelector('input').value.trim();
+  const items=[...sel.options].filter(o=>o.value&&(!q||o.text.includes(q))).slice(0,30);
+  c.querySelector('.cl').innerHTML=items.length?items.map(o=>`<button type="button" data-v="${esc(o.value)}">${esc(o.text)}</button>`).join(''):'<div class="none">مفيش اسم بالشكل ده</div>';
+  c.classList.add('open');
+}
+document.addEventListener('input',e=>{const c=e.target.closest('.combo');if(c&&e.target.tagName==='INPUT')drawCombo(c)});
+document.addEventListener('focusin',e=>{const c=e.target.closest('.combo');if(c&&e.target.tagName==='INPUT'){e.target.select();drawCombo(c)}});
+document.addEventListener('click',e=>{
+  const c=e.target.closest('.combo');
+  document.querySelectorAll('.combo.open').forEach(x=>{if(x!==c)syncCombo(x.querySelector('select'))});
+  if(!c)return;
+  const b=e.target.closest('.cl button');
+  if(b){const sel=c.querySelector('select');sel.value=b.dataset.v;syncCombo(sel);return}
+  if(e.target.closest('.clr')){const sel=c.querySelector('select');sel.value='';syncCombo(sel);c.querySelector('input').focus()}
+});
+document.addEventListener('keydown',e=>{const c=e.target.closest('.combo');if(!c||e.key!=='Enter')return;e.preventDefault();const b=c.querySelector('.cl button');if(b&&c.classList.contains('open'))b.click()});
+function opts(sel,list,val,empty){sel.innerHTML=`<option value="">${empty}</option>`+list.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(p=>`<option value="${esc(p.id)}">${esc(nasab(p).split(' ').slice(0,7).join(' '))}</option>`).join('');sel.value=val||'';syncCombo(sel)}
 function openForm(id,preset={},then=null){
   editId=id;afterSave=then;const p=id?P[id]:{gender:'m',...preset};
   $('fTitle').textContent=id?'تعديل بيانات '+p.name:'إضافة فرد';
