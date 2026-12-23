@@ -190,6 +190,7 @@ body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){
     <div class="card"><h3 id="dBdTitle">أعياد ميلاد الشهر ده</h3><p class="sub">العمر اللي هيكمّله كل واحد</p><ul class="list" id="dBd"></ul></div>
     <div class="card"><h3>آخر الإضافات</h3><p class="sub">أحدث الأسماء اللي اتضافت للشجرة</p><ul class="list" id="dRecent"></ul></div>
     <div class="card"><h3>مين بيضيف</h3><p class="sub">عدد الأفراد اللي ضافهم كل واحد</p><div class="bars" id="dBy"></div></div>
+    <div class="card wide"><h3 id="dInTitle">متزوجين من العيلة نفسها</h3><p class="sub">الزوج والزوجة الاتنين من الشجرة، ومعاهم الجد المشترك بينهم</p><ul class="list" id="dIn"></ul></div>
     <div class="card wide"><h3>بيانات ناقصة</h3><p class="sub">كل ما تكمل البيانات دي، الشجرة تبقى أدق</p><div class="bars" id="dMissing"></div></div>
   </div>
 </div></section>
@@ -607,7 +608,7 @@ function renderDash(){
   const avgKids=parents.length?(parents.reduce((s,p)=>s+allKids(p.id).length,0)/parents.length):0;
   const week=Date.now()-7*864e5,newWeek=L.filter(p=>p.created&&Date.parse(p.created)>week).length;
   const big=gk.find(g=>gens[g]===gmax);
-  const short=p=>nasab(p).split(' ').slice(0,3).join(' ');
+  const short=p=>{const f=P[p.fatherId];return p.name+(f?(p.gender==='f'?' بنت ':' بن ')+f.name:'')};
   $('dTitle').textContent=`عيلة من ${n} فرد على ${gk.length} ${gk.length>2&&gk.length<11?'أجيال':'جيل'}`;
   $('dLede').textContent=newWeek?`اتضاف ${newWeek} فرد جديد في آخر 7 أيام. الأرقام بتتحدث لوحدها مع كل إضافة.`:'الأرقام بتتحدث لوحدها مع كل إضافة.';
   const k=(v,l,c='')=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`;
@@ -636,6 +637,14 @@ function renderDash(){
   const by={};L.forEach(p=>{const a=p.addedBy||'غير معروف';by[a]=(by[a]||0)+1});
   const bys=Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,8),bym=bys[0][1];
   $('dBy').innerHTML=bys.map(([a,c])=>bar(a,c,bym,'gold')).join('');
+  // in-family marriages
+  const ancestors=p=>{const m=new Map(),q=[[p,0]];while(q.length){const [x,d]=q.shift();for(const par of [P[x.fatherId],P[x.motherId]])if(par&&!m.has(par.id)){m.set(par.id,d+1);q.push([par,d+1])}}return m};
+  const pairs=[],seenPair=new Set();
+  L.forEach(a=>spouses(a).forEach(b=>{const k=[a.id,b.id].sort().join('|');if(seenPair.has(k))return;seenPair.add(k);if(hasParents(a)&&hasParents(b)){const h=a.gender==='m'?a:b,w=h===a?b:a;pairs.push({h,w})}}));
+  pairs.forEach(x=>{const A=ancestors(x.h),B=ancestors(x.w);let best=null;A.forEach((da,id)=>{if(B.has(id)){const db=B.get(id),sc=Math.max(da,db);if(!best||sc<best.sc)best={id,da,db,sc}}});x.c=best});
+  const rel=c=>{if(!c)return 'مافيش جد مشترك متسجّل';const g=P[c.id];const t=c.da===2&&c.db===2?'ولاد عم أو خال':c.da===1&&c.db===1?'إخوات':c.sc===2?'قرابة قريبة':c.sc===3?'من نفس الجد التاني':'قرابة بعيدة';return t+' · الجد المشترك: '+short(g)};
+  $('dInTitle').textContent='متزوجين من العيلة نفسها ('+pairs.length+')';
+  $('dIn').innerHTML=pairs.length?pairs.sort((a,b)=>(a.c?.sc||99)-(b.c?.sc||99)).map(x=>`<li><span><button data-open="${esc(x.h.id)}">${esc(short(x.h))}</button> <small>و</small> <button data-open="${esc(x.w.id)}">${esc(short(x.w))}</button></span><small>${esc(rel(x.c))}</small></li>`).join(''):'<li><small>مفيش زيجات مسجّلة بين اتنين من العيلة لسه. اربطهم من زرار "ربط بزوجة من الشجرة".</small></li>';
   const miss=[['من غير سنة ميلاد',L.filter(p=>!p.birth).length],['من غير شهر ميلاد',L.filter(p=>!p.birthMonth).length],['من غير اسم الأم',L.filter(p=>!P[p.motherId]&&hasParents(p)).length],['من غير مكان أو عمل',L.filter(p=>!p.place).length],['متجوّزين ومش متسجّل الزوج/ة',L.filter(p=>allKids(p.id).length&&!spouses(p).length).length]];
   $('dMissing').innerHTML=miss.map(([l,c])=>bar(l,c,n,'rose')).join('');
 }
