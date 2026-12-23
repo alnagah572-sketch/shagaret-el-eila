@@ -74,6 +74,7 @@ body:not(.dash) #dash{display:none}
       <button id="zOut" aria-label="تصغير">−</button>
       <button id="zFit" aria-label="الحجم الأصلي">100%</button>
       <button id="zIn" aria-label="تكبير">+</button>
+      <button id="pdfBtn" style="background:var(--green);color:#fff;border:0;padding:0 14px">تنزيل PDF</button>
     </div>
   </div>
 </div>
@@ -434,6 +435,37 @@ $('pkList').addEventListener('click',async e=>{
   const b=e.target.closest('[data-pick]');if(!b)return;const p=P[pickFor],s=P[b.dataset.pick];
   try{await rpc('link_spouse',{a:p.id,b:s.id});$('pick').close();toast('تم ربط '+p.name+' و'+s.name);await load();openInfo(p.id)}catch(err){toast('تعذّر الربط، حاول تاني')}
 });
+
+/* pdf export */
+const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+$('pdfBtn').onclick=async()=>{
+  const b=$('pdfBtn');if(b.disabled)return;
+  if(!all().length){toast('الشجرة فاضية');return}
+  b.disabled=true;b.textContent='جاري التجهيز…';
+  let box;
+  try{
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const sel=$('rootSel'),branch=sel.value==='all'?'كل العيلة':sel.options[sel.selectedIndex].text;
+    const d=new Date(),dt=d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();
+    box=document.createElement('div');
+    box.setAttribute('dir','rtl');
+    box.style.cssText='position:absolute;top:0;left:0;z-index:-1;width:max-content;min-width:900px;padding:40px;background:#f4efe4;color:#1b261f;color-scheme:light';
+    box.innerHTML=`<div style="text-align:center;margin-bottom:28px"><div style="font:700 44px 'Reem Kufi',Tajawal,sans-serif;color:#163a27">شجرة العيلة</div><div style="font:500 18px Tajawal,sans-serif;color:#5d6a61;margin-top:6px">${esc(branch)} · ${all().length} فرد · ${esc(dt)}</div></div>`;
+    const t=$('tree').cloneNode(true);t.style.zoom=1;t.style.minWidth='0';t.querySelectorAll('.tog').forEach(x=>x.remove());
+    box.appendChild(t);document.body.appendChild(box);
+    await document.fonts?.ready;
+    const w=box.scrollWidth,h=box.scrollHeight;
+    const scale=Math.max(.4,Math.min(2,14000/Math.max(w,h),Math.sqrt(40e6/(w*h))));
+    const c=await html2canvas(box,{scale,backgroundColor:'#f4efe4',width:w,height:h,windowWidth:w+80,useCORS:true,logging:false});
+    const {jsPDF}=window.jspdf;
+    const pdf=new jsPDF({orientation:w>=h?'landscape':'portrait',unit:'px',format:[w,h],compress:true});
+    pdf.addImage(c.toDataURL('image/jpeg',.92),'JPEG',0,0,w,h);
+    pdf.save('shagaret-el-eila.pdf');
+    toast('تم تنزيل الملف');
+  }catch(e){toast('تعذّر تجهيز الملف، حاول تاني')}
+  finally{box?.remove();b.disabled=false;b.textContent='تنزيل PDF'}
+};
 
 /* admin */
 async function openAdmin(){
