@@ -199,20 +199,20 @@ body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){
     <div class="card"><h3>جواز رجالة العيلة: من العيلة ولا من برّه</h3><p class="sub" id="dMarrSub"></p><div id="dMarr"></div></div>
     <div class="card"><h3>حجم الأسر</h3><p class="sub">كام أب أو أم عنده العدد ده من الأبناء</p><div class="bars" id="dFam"></div></div>
     <div class="card"><h3>أكتر الناس أولادًا</h3><p class="sub">عدد الأبناء المسجّلين لكل واحد</p><div class="bars" id="dKids"></div></div>
-    <div class="card"><h3>ذكور وإناث</h3><p class="sub" id="dGenderSub"></p><div id="dGender"></div></div>
+    <div class="card"><h3>ولاد وبنات العيلة</h3><p class="sub" id="dGenderSub"></p><div id="dGender"></div></div>
     <div class="card wide"><h3 id="dInTitle">متزوجين من العيلة نفسها</h3><p class="sub">الزوج والزوجة الاتنين من الشجرة، ومعاهم الجد المشترك بينهم</p><ul class="list" id="dIn"></ul></div>
   </div>
 
   <h2 class="grp">مقارنات وحقائق</h2>
   <div class="cards">
     <div class="card wide"><h3>مقارنة الفروع</h3><p class="sub" id="dCmpSub"></p><div class="scroll" id="dCmp"></div></div>
-    <div class="card wide"><h3>الأجيال بالتفصيل</h3><p class="sub">كل جيل: عدده، وذكور وإناث، وأحياء ومتوفّين، ومتوسط الأبناء</p><div class="scroll" id="dGenT"></div></div>
+    <div class="card wide"><h3>الأجيال بالتفصيل</h3><p class="sub">أفراد العيلة بس في كل جيل (من غير الأزواج والزوجات اللي من برّه)</p><div class="scroll" id="dGenT"></div></div>
     <div class="card"><h3>أكتر الناس أحفاد</h3><p class="sub">ولاد الولاد والبنات بس (الجيل التاني)</p><div class="bars" id="dGrand"></div></div>
     <div class="card"><h3>أكتر إخوات في بيت واحد</h3><p class="sub">أكبر عدد إخوات من نفس الأب</p><div class="bars" id="dSibs"></div></div>
     <div class="card"><h3 id="dNamedT">متسمّيين على اسم جدهم</h3><p class="sub">الحفيد اللي واخد اسم جده أبو أبوه</p><ul class="list" id="dNamed"></ul></div>
     <div class="card"><h3>العائلات اللي نسبنا معاها</h3><p class="sub">من أسماء الأزواج والزوجات اللي من برّه العيلة</p><div class="bars" id="dInLaws"></div></div>
     <div class="card"><h3>أول حرف في الأسماء</h3><p class="sub">أكتر حروف بتبدأ بيها أسماء العيلة</p><div class="bars" id="dLetters"></div></div>
-    <div class="card"><h3>ولاد وبنات في كل جيل</h3><p class="sub">نسبة البنات من المواليد في كل جيل</p><div class="bars" id="dGirls"></div></div>
+    <div class="card"><h3>ولاد وبنات في كل جيل</h3><p class="sub">نسبة البنات من أولاد العيلة في كل جيل (من غير الزوجات اللي من برّه)</p><div class="bars" id="dGirls"></div></div>
   </div>
 
   <h2 class="grp">الأعمار والتواريخ</h2>
@@ -670,8 +670,9 @@ function renderDash(){
   if(!document.body.classList.contains('dash'))return;
   const L=all(),n=L.length;genMemo.clear();
   if(!n){$('dKpis').innerHTML='<p class="note">لسه مفيش بيانات.</p>';return}
-  const males=L.filter(p=>p.gender==='m').length,fem=n-males,dead=L.filter(p=>p.death).length,alive=n-dead;
-  const gens={};L.forEach(p=>{const g=genOf(p);gens[g]=(gens[g]||0)+1});
+  const isMem=p=>hasParents(p)||isRoot(p),M=L.filter(isMem),outN=n-M.length;
+  const males=M.filter(p=>p.gender==='m').length,fem=M.length-males,dead=L.filter(p=>p.death).length,alive=n-dead;
+  const gens={};M.forEach(p=>{const g=genOf(p);gens[g]=(gens[g]||0)+1});
   const gk=Object.keys(gens).map(Number).sort((a,b)=>a-b),gmax=Math.max(...Object.values(gens));
   const parents=L.filter(p=>allKids(p.id).length);
   const avgKids=parents.length?(parents.reduce((s,p)=>s+allKids(p.id).length,0)/parents.length):0;
@@ -681,10 +682,10 @@ function renderDash(){
   $('dTitle').textContent=`عيلة من ${n} فرد على ${gk.length} ${gk.length>2&&gk.length<11?'أجيال':'جيل'}`;
   $('dLede').textContent=newWeek?`اتضاف ${newWeek} فرد جديد في آخر 7 أيام. الأرقام بتتحدث لوحدها مع كل إضافة.`:'الأرقام بتتحدث لوحدها مع كل إضافة.';
   const k=(v,l,c='')=>`<div class="kpi ${c}"><b>${v}</b><span>${l}</span></div>`;
-  $('dKpis').innerHTML=k(n,'إجمالي الأفراد')+k(gk.length,'عدد الأجيال','gold')+k(alive,'على قيد الحياة')+k(fem,'إناث','rose')+k(avgKids.toFixed(1),'متوسط الأبناء لكل أب/أم','gold')+k(newWeek,'إضافات آخر أسبوع');
+  $('dKpis').innerHTML=k(n,'إجمالي الأفراد')+k(gk.length,'عدد الأجيال','gold')+k(alive,'على قيد الحياة')+k(fem,'بنات العيلة','rose')+k(avgKids.toFixed(1),'متوسط الأبناء لكل أب/أم','gold')+k(newWeek,'إضافات آخر أسبوع');
   $('dGens').innerHTML=gk.map(g=>bar('الجيل '+(ord[g-1]||g),gens[g],gmax,g===big?'gold':'')).join('');
-  const sp=(a,b,ca,cb,la,lb)=>`<div class="split"><div style="flex:${a};background:${ca}">${a?Math.round(a/n*100)+'%':''}</div><div style="flex:${b};background:${cb}">${b?Math.round(b/n*100)+'%':''}</div></div><div class="legend"><span><i style="background:${ca}"></i>${la} ${a}</span><span><i style="background:${cb}"></i>${lb} ${b}</span></div>`;
-  $('dGender').innerHTML=sp(males,fem,'var(--green)','var(--rose)','ذكور','إناث');$('dGenderSub').textContent='';
+  const sp=(a,b,ca,cb,la,lb)=>`<div class="split"><div style="flex:${a};background:${ca}">${a?Math.round(a/(a+b)*100)+'%':''}</div><div style="flex:${b};background:${cb}">${b?Math.round(b/(a+b)*100)+'%':''}</div></div><div class="legend"><span><i style="background:${ca}"></i>${la} ${a}</span><span><i style="background:${cb}"></i>${lb} ${b}</span></div>`;
+  $('dGender').innerHTML=sp(males,fem,'var(--green)','var(--rose)','ذكور','إناث');$('dGenderSub').textContent=`أفراد العيلة بس (${M.length})، من غير ${outN} زوج وزوجة من برّه العيلة`;
   $('dAlive').innerHTML=sp(alive,dead,'#2f7a4e','#8b8578','أحياء','متوفّون');$('dAliveSub').textContent='';
   // branches: first ancestor with 2+ children
   const roots=L.filter(isRoot).sort((a,b)=>count(b.id)-count(a.id));
@@ -757,7 +758,7 @@ function renderDash(){
     $('dCmpSub').textContent='فروع أبناء '+short(node)+' جنب بعض';
     $('dCmp').innerHTML=`<table class="mini"><thead><tr><th>الفرع</th><th>الأفراد</th><th>الأجيال</th><th>ذكور</th><th>إناث</th><th>متوفّين</th><th>اتجوزوا من العيلة</th><th>% من العيلة</th></tr></thead><tbody>${cmp.map(x=>`<tr><td><button style="all:unset;cursor:pointer" data-open="${esc(x.c.id)}">${esc(short(x.c))}</button></td><td><b>${x.n}</b></td><td>${x.g}</td><td>${x.m}</td><td>${x.f}</td><td>${x.d}</td><td>${x.in}</td><td>${Math.round(x.n/n*100)}%</td></tr>`).join('')}</tbody></table>`;
   }else{$('dCmp').innerHTML='<p class="note">—</p>'}
-  const gt=gk.map(g=>{const G=L.filter(p=>genOf(p)===g),par=G.filter(p=>allKids(p.id).length);return{g,n:G.length,m:G.filter(p=>p.gender==='m').length,f:G.filter(p=>p.gender==='f').length,a:G.filter(p=>!p.death).length,d:G.filter(p=>p.death).length,k:par.length?(par.reduce((s,p)=>s+allKids(p.id).length,0)/par.length).toFixed(1):'—'}});
+  const gt=gk.map(g=>{const G=M.filter(p=>genOf(p)===g),par=G.filter(p=>allKids(p.id).length);return{g,n:G.length,m:G.filter(p=>p.gender==='m').length,f:G.filter(p=>p.gender==='f').length,a:G.filter(p=>!p.death).length,d:G.filter(p=>p.death).length,k:par.length?(par.reduce((s,p)=>s+allKids(p.id).length,0)/par.length).toFixed(1):'—'}});
   $('dGenT').innerHTML=`<table class="mini"><thead><tr><th>الجيل</th><th>العدد</th><th>ذكور</th><th>إناث</th><th>أحياء</th><th>متوفّين</th><th>متوسط الأبناء</th></tr></thead><tbody>${gt.map(x=>`<tr><td>${ord[x.g-1]||x.g}</td><td><b>${x.n}</b></td><td>${x.m}</td><td>${x.f}</td><td>${x.a}</td><td>${x.d}</td><td>${x.k}</td></tr>`).join('')}</tbody></table>`;
   $('dGirls').innerHTML=gt.filter(x=>x.n>2).map(x=>bar('الجيل '+(ord[x.g-1]||x.g),Math.round(x.f/x.n*100),100,'rose')).join('')+'<p class="note" style="text-align:start">الأرقام نسبة مئوية للبنات</p>';
   const grand=L.map(p=>({p,c:allKids(p.id).reduce((s,k)=>s+allKids(k.id).length,0)})).filter(x=>x.c).sort((a,b)=>b.c-a.c).slice(0,8),grm=grand[0]?.c||0;
