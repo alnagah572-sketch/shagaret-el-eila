@@ -218,6 +218,9 @@ form fieldset.dt legend{font-size:14px;color:var(--mute);font-weight:500;padding
   <div class="fa"><button type="button" class="btn-ghost" data-close>إلغاء</button><button class="btn-green" id="saveBtn">حفظ</button></div>
 </form></dialog>
 
+<dialog id="pick"><div class="dh"><h2 id="pkTitle">ربط بزوج/زوجة من الشجرة</h2><button class="x" type="button" data-close aria-label="إغلاق">✕</button></div>
+<div class="db"><input id="pkQ" type="search" placeholder="ابحث بالاسم…" aria-label="بحث" autocomplete="off" style="width:100%;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;color:var(--ink)"><div id="pkList" style="margin-top:10px;display:grid;gap:6px"></div></div></dialog>
+
 <dialog id="adm"><div class="dh"><h2 id="aTitle">دخول المسؤول</h2><button class="x" type="button" data-close aria-label="إغلاق">✕</button></div>
 <form class="db" id="aForm">
   <p class="note" style="text-align:start" id="aHint">التعديل والحذف للمسؤول فقط.</p>
@@ -359,7 +362,7 @@ function openInfo(id){
   <div class="rel"><h3>الأبناء (${allKids(p.id).length})</h3>${chips(allKids(p.id))}</div>
   <div class="rel"><h3>الإخوة (${sibs.length})</h3>${chips(sibs)}</div>
   ${(()=>{const L=kidsToLink(p);return L?`<button class="btn-gold" style="width:100%;margin-top:10px" data-act="linkkids">اربط ${esc(L.parent.name)} ${L.parent.gender==='f'?'كأم':'كأب'} لأبناء ${esc(L.partner.name)} (${L.kids.length})</button>`:''})()}
-  <div class="acts">${admin?'<button data-act="edit">تعديل</button>':''}<button data-act="child">+ ابن / ابنة</button><button data-act="spouse">+ ${p.gender==='f'?'زوج':'زوجة'}</button>${!f?'<button data-act="father">+ الأب</button>':''}${!m?'<button data-act="mother">+ الأم</button>':''}<button data-act="branch">عرض فرعه</button>${admin?(delPending===p.id?`<button class="danger sure" data-act="del">تأكيد حذف ${esc(whoIs(p))}</button><button data-act="nodel">إلغاء</button>`:'<button class="danger" data-act="del">حذف</button>'):''}</div>`;
+  <div class="acts">${admin?'<button data-act="edit">تعديل</button>':''}<button data-act="child">+ ابن / ابنة</button><button data-act="spouse">+ ${p.gender==='f'?'زوج جديد':'زوجة جديدة'}</button><button data-act="pickspouse">ربط ${p.gender==='f'?'بزوج':'بزوجة'} من الشجرة</button>${!f?'<button data-act="father">+ الأب</button>':''}${!m?'<button data-act="mother">+ الأم</button>':''}<button data-act="branch">عرض فرعه</button>${admin?(delPending===p.id?`<button class="danger sure" data-act="del">تأكيد حذف ${esc(whoIs(p))}</button><button data-act="nodel">إلغاء</button>`:'<button class="danger" data-act="del">حذف</button>'):''}</div>`;
   if(!$('info').open)$('info').showModal();
 }
 
@@ -404,6 +407,7 @@ $('pForm').addEventListener('submit',async e=>{
 
 async function act(a,p){
   returnTo=p.id;
+  if(a==='pickspouse'){pickFor=p.id;$('pkTitle').textContent='اختار '+(p.gender==='f'?'زوج ':'زوجة ')+p.name;$('pkQ').value='';drawPick();$('info').close();$('pick').showModal();$('pkQ').focus();return}
   if(a==='nodel'){delPending=null;openInfo(p.id);return}
   if(a==='edit')openForm(p.id);
   if(a==='linkkids'){const L=kidsToLink(p);if(!L)return;try{for(const k of L.kids)await rpc('link_parent',{child:k.id,parent:L.parent.id});toast('تم ربط '+L.kids.length+' من الأبناء بـ '+L.parent.name);await load();openInfo(p.id)}catch(e){toast('تعذّر الربط، حاول تاني')}}
@@ -417,6 +421,19 @@ async function act(a,p){
     try{await rpc('admin_delete',{p:admin,pid:p.id});toast('تم حذف '+p.name);await load()}catch(e){toast('تعذّر الحذف')}
   }
 }
+
+/* spouse picker */
+let pickFor=null;
+function drawPick(){
+  const p=P[pickFor];if(!p)return;const q=$('pkQ').value.trim(),have=spouseIds(p);
+  const list=all().filter(x=>x.gender!==p.gender&&x.id!==p.id&&!have.includes(x.id)&&(!q||nasab(x).includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ar')).slice(0,40);
+  $('pkList').innerHTML=list.length?list.map(x=>`<button class="chip ${x.gender}" style="justify-content:flex-start;width:100%;min-height:44px" data-pick="${esc(x.id)}">${esc(nasab(x).split(' ').slice(0,5).join(' '))}</button>`).join(''):'<p class="note">مفيش نتايج. لو مش متسجّل، استخدم زرار الإضافة الجديدة.</p>';
+}
+$('pkQ').addEventListener('input',drawPick);
+$('pkList').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-pick]');if(!b)return;const p=P[pickFor],s=P[b.dataset.pick];
+  try{await rpc('link_spouse',{a:p.id,b:s.id});$('pick').close();toast('تم ربط '+p.name+' و'+s.name);await load();openInfo(p.id)}catch(err){toast('تعذّر الربط، حاول تاني')}
+});
 
 /* admin */
 async function openAdmin(){
