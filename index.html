@@ -207,6 +207,7 @@ body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){
     <button type="button" class="swap" id="relSwap" aria-label="بدّل">⇄</button>
     <label>الشخص التاني<span class="combo" data-for="relB"><input type="search" autocomplete="off" placeholder="اكتب الاسم…" aria-label="الشخص التاني"><button type="button" class="clr" hidden>مسح</button><select id="relB"></select><span class="cl"></span></span></label>
   </div>
+  <div style="display:flex;justify-content:flex-end;margin-bottom:10px"><button id="relPdf" style="background:var(--green);color:#fff">تنزيل PDF</button></div>
   <div id="relOut"><p class="note">اختار الاسمين عشان تظهر النتيجة.</p></div>
 </div></section>
 
@@ -603,6 +604,33 @@ $('pkList').addEventListener('click',async e=>{
 
 /* pdf export */
 const loadJs=src=>new Promise((ok,no)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+async function exportPdf(el,subtitle,file,btn,width){
+  const old=btn.textContent;if(btn.disabled)return;btn.disabled=true;btn.textContent='جاري التجهيز…';let box;
+  try{
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
+    await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    const d=new Date(),dt=d.getDate()+' '+MONTHS[d.getMonth()]+' '+d.getFullYear();
+    box=document.createElement('div');box.setAttribute('dir','rtl');
+    box.style.cssText=`position:absolute;top:0;left:0;z-index:-1;width:${width||900}px;padding:36px;background:#f4efe4;color:#1b261f;color-scheme:light`;
+    box.innerHTML=`<div style="text-align:center;margin-bottom:22px"><div style="font:700 40px 'Reem Kufi',Tajawal,sans-serif;color:#163a27">شجرة العيلة</div><div style="font:500 18px Tajawal,sans-serif;color:#5d6a61;margin-top:6px">${esc(subtitle)} · ${esc(dt)}</div></div>`;
+    const c=el.cloneNode(true);c.querySelectorAll('button').forEach(b=>{if(!b.classList.contains('st'))b.style.cursor='default'});box.appendChild(c);document.body.appendChild(box);
+    await document.fonts?.ready;
+    const w=box.scrollWidth,h=box.scrollHeight,scale=Math.max(.5,Math.min(2,14000/Math.max(w,h),Math.sqrt(40e6/(w*h))));
+    const cv=await html2canvas(box,{scale,backgroundColor:'#f4efe4',width:w,height:h,windowWidth:w+80,logging:false});
+    const {jsPDF}=window.jspdf;
+    // split into A4-ratio pages
+    const pageH=Math.round(w*1.414),pdf=new jsPDF({orientation:'portrait',unit:'px',format:[w,Math.min(h,pageH)],compress:true});
+    for(let y=0,i=0;y<h;y+=pageH,i++){
+      const sh=Math.min(pageH,h-y),pc=document.createElement('canvas');pc.width=cv.width;pc.height=Math.round(sh*scale);
+      pc.getContext('2d').drawImage(cv,0,Math.round(y*scale),cv.width,pc.height,0,0,cv.width,pc.height);
+      if(i)pdf.addPage([w,Math.min(h,pageH)],'portrait');
+      pdf.addImage(pc.toDataURL('image/jpeg',.92),'JPEG',0,0,w,sh);
+    }
+    pdf.save(file);toast('تم تنزيل الملف');
+  }catch(e){toast('تعذّر تجهيز الملف، حاول تاني')}
+  finally{box?.remove();btn.disabled=false;btn.textContent=old}
+}
+$('relPdf').onclick=()=>{const a=P[$('relA').value],b=P[$('relB').value];if(!a||!b){toast('اختار الاسمين الأول');return}exportPdf($('relOut'),'صلة القرابة: '+a.name+' و'+b.name,'qaraba.pdf',$('relPdf'),900)};
 $('pdfBtn').onclick=async()=>{
   const b=$('pdfBtn');if(b.disabled)return;
   if(!all().length){toast('الشجرة فاضية');return}
