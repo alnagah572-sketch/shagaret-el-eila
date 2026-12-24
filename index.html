@@ -35,8 +35,9 @@ header h1{font-size:clamp(32px,6vw,50px);color:#fff}
 .tabs a{color:#cfe0d4;text-decoration:none;font-weight:700;padding:10px 18px;border-radius:12px 12px 0 0;min-height:44px;display:flex;align-items:center}
 .tabs a[aria-current]{background:var(--bg);color:var(--ink)}
 header{padding-bottom:0}
-body.dash .bar,body.dash #view{display:none}
+body.dash .bar,body.dash #view,body.relv .bar,body.relv #view{display:none}
 body:not(.dash) #dash{display:none}
+body:not(.relv) #relv{display:none}
 </style>
 <header>
   <div class="wrap">
@@ -47,7 +48,7 @@ body:not(.dash) #dash{display:none}
     </div>
     <button class="btn-gold" id="addBtn">+ إضافة فرد</button>
   </div>
-  <nav class="wrap tabs" aria-label="العرض"><a href="#tree" id="tabTree" aria-current="page">الشجرة</a><a href="#dashboard" id="tabDash">لوحة الإحصائيات</a></nav>
+  <nav class="wrap tabs" aria-label="العرض"><a href="#tree" id="tabTree" aria-current="page">الشجرة</a><a href="#dashboard" id="tabDash">لوحة الإحصائيات</a><a href="#relation" id="tabRel">صلة القرابة</a></nav>
 </header>
 
 <style>
@@ -179,6 +180,36 @@ body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){
 .wide{grid-column:1/-1}
 #dash h2.grp{font-size:24px;margin:34px 0 14px;padding-bottom:8px;border-bottom:3px solid var(--gold);display:inline-block}
 </style>
+<style>
+#relv{padding:28px 0 48px}
+#relv h2{font-size:clamp(26px,4vw,38px);margin-bottom:6px}
+.relpick{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:18px 0}
+.relpick label{display:flex;flex-direction:column;gap:6px;font-weight:700;color:var(--ink)}
+.relpick .combo input{min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px;color:var(--ink)}
+.relpick .swap{min-width:48px;padding:0;background:var(--soft);border:1px solid var(--line);font-size:20px}
+@media(max-width:640px){.relpick{grid-template-columns:1fr}.relpick .swap{justify-self:center}}
+.relhead{background:var(--deep);color:#fff;border-radius:16px;padding:20px;margin-bottom:16px}
+.relhead .big{font:700 clamp(22px,4vw,32px)/1.3 "Reem Kufi",Tajawal,sans-serif}
+.relhead .big b{color:var(--gold)}
+.relhead p{margin:8px 0 0;color:#cfe0d4}
+.paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.chain{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.chain .st{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:6px 12px;font-weight:700}
+.chain .st.top{background:var(--gold);color:#1d1606;border-color:var(--gold)}
+.chain .st.me{background:var(--green);color:#fff;border-color:var(--green)}
+.chain .ar{color:var(--mute);padding-inline-start:16px;font-size:14px}
+</style>
+<section id="relv"><div class="wrap">
+  <h2>صلة القرابة</h2>
+  <p class="note" style="text-align:start">اختار أي اتنين من العيلة، وهيطلعلك القرابة بينهم، والجد المشترك، والطريق من كل واحد لحد الجد.</p>
+  <div class="relpick">
+    <label>الشخص الأول<span class="combo" data-for="relA"><input type="search" autocomplete="off" placeholder="اكتب الاسم…" aria-label="الشخص الأول"><button type="button" class="clr" hidden>مسح</button><select id="relA"></select><span class="cl"></span></span></label>
+    <button type="button" class="swap" id="relSwap" aria-label="بدّل">⇄</button>
+    <label>الشخص التاني<span class="combo" data-for="relB"><input type="search" autocomplete="off" placeholder="اكتب الاسم…" aria-label="الشخص التاني"><button type="button" class="clr" hidden>مسح</button><select id="relB"></select><span class="cl"></span></span></label>
+  </div>
+  <div id="relOut"><p class="note">اختار الاسمين عشان تظهر النتيجة.</p></div>
+</div></section>
+
 <section id="dash"><div class="wrap">
   <h2 id="dTitle">لوحة إحصائيات العيلة</h2>
   <p class="lede" id="dLede">الأرقام بتتحدث لوحدها مع كل إضافة.</p>
@@ -419,7 +450,7 @@ function grandCount(id){ // descendants after the children, counted only as they
 }
 const kidsLbl=n=>n===1?'ابن':n===2?'ابنين':n+(n>2&&n<11?' أبناء':' ابن');
 const grandLbl=n=>n===1?'حفيد':n===2?'حفيدين':n+(n>2&&n<11?' أحفاد':' حفيد');
-function render(){gcMemo=new Map();
+function render(){gcMemo=new Map();if(document.body.classList.contains('relv'))setTimeout(renderRel);
   const list=all(),roots=list.filter(isRoot).sort((a,b)=>count(b.id)-count(a.id));
   const sel=$('rootSel'),cur=sel.value||'all';
   sel.innerHTML=`<option value="all">كل العائلة</option>`+roots.map(r=>`<option value="${esc(r.id)}">فرع ${esc(r.name)} (${count(r.id)})</option>`).join('')
@@ -478,7 +509,7 @@ function openInfo(id){
   <div class="rel"><h3>الأبناء (${allKids(p.id).length})${grandCount(p.id)?` · الأحفاد (${grandCount(p.id)})`:''}</h3>${chips(allKids(p.id))}</div>
   <div class="rel"><h3>الإخوة (${sibs.length})</h3>${chips(sibs)}</div>
   ${(()=>{const L=kidsToLink(p);return L?`<button class="btn-gold" style="width:100%;margin-top:10px" data-act="linkkids">اربط ${esc(L.parent.name)} ${L.parent.gender==='f'?'كأم':'كأب'} لأبناء ${esc(L.partner.name)} (${L.kids.length})</button>`:''})()}
-  <div class="acts">${admin?'<button data-act="edit">تعديل</button>':''}<button data-act="child">+ ابن / ابنة</button><button data-act="spouse">+ ${p.gender==='f'?'زوج جديد':'زوجة جديدة'}</button><button data-act="pickspouse">ربط ${p.gender==='f'?'بزوج':'بزوجة'} من الشجرة</button>${!f?'<button data-act="father">+ الأب</button>':''}${!m?'<button data-act="mother">+ الأم</button>':''}<button data-act="branch">عرض فرعه</button>${admin?(delPending===p.id?`<button class="danger sure" data-act="del">تأكيد حذف ${esc(whoIs(p))}</button><button data-act="nodel">إلغاء</button>`:'<button class="danger" data-act="del">حذف</button>'):''}</div>`;
+  <div class="acts">${admin?'<button data-act="edit">تعديل</button>':''}<button data-act="child">+ ابن / ابنة</button><button data-act="spouse">+ ${p.gender==='f'?'زوج جديد':'زوجة جديدة'}</button><button data-act="pickspouse">ربط ${p.gender==='f'?'بزوج':'بزوجة'} من الشجرة</button>${!f?'<button data-act="father">+ الأب</button>':''}${!m?'<button data-act="mother">+ الأم</button>':''}<button data-act="branch">عرض فرعه</button><button data-act="relto">القرابة مع…</button>${admin?(delPending===p.id?`<button class="danger sure" data-act="del">تأكيد حذف ${esc(whoIs(p))}</button><button data-act="nodel">إلغاء</button>`:'<button class="danger" data-act="del">حذف</button>'):''}</div>`;
   if(!$('info').open)$('info').showModal();
 }
 
@@ -497,8 +528,8 @@ document.addEventListener('click',e=>{
   document.querySelectorAll('.combo.open').forEach(x=>{if(x!==c)syncCombo(x.querySelector('select'))});
   if(!c)return;
   const b=e.target.closest('.cl button');
-  if(b){const sel=c.querySelector('select');sel.value=b.dataset.v;syncCombo(sel);return}
-  if(e.target.closest('.clr')){const sel=c.querySelector('select');sel.value='';syncCombo(sel);c.querySelector('input').focus()}
+  if(b){const sel=c.querySelector('select');sel.value=b.dataset.v;syncCombo(sel);sel.dispatchEvent(new Event('change'));return}
+  if(e.target.closest('.clr')){const sel=c.querySelector('select');sel.value='';syncCombo(sel);sel.dispatchEvent(new Event('change'));c.querySelector('input').focus()}
 });
 document.addEventListener('keydown',e=>{const c=e.target.closest('.combo');if(!c||e.key!=='Enter')return;e.preventDefault();const b=c.querySelector('.cl button');if(b&&c.classList.contains('open'))b.click()});
 function opts(sel,list,val,empty){sel.innerHTML=`<option value="">${empty}</option>`+list.sort((a,b)=>a.name.localeCompare(b.name,'ar')).map(p=>`<option value="${esc(p.id)}">${esc(nasab(p).split(' ').slice(0,7).join(' '))}</option>`).join('');sel.value=val||'';syncCombo(sel)}
@@ -542,6 +573,7 @@ $('pForm').addEventListener('submit',async e=>{
 async function act(a,p){
   returnTo=p.id;
   if(a==='pickspouse'){pickFor=p.id;$('pkTitle').textContent='اختار '+(p.gender==='f'?'زوج ':'زوجة ')+p.name;$('pkQ').value='';drawPick();$('info').close();$('pick').showModal();$('pkQ').focus();return}
+  if(a==='relto'){$('info').close();location.hash='#relation';setTimeout(()=>{renderRel();$('relA').value=p.id;syncCombo($('relA'));renderRel();document.querySelector('.combo[data-for="relB"] input').focus()},0);return}
   if(a==='nodel'){delPending=null;openInfo(p.id);return}
   if(a==='edit')openForm(p.id);
   if(a==='linkkids'){const L=kidsToLink(p);if(!L)return;try{for(const k of L.kids)await rpc('link_parent',{child:k.id,parent:L.parent.id});toast('تم ربط '+L.kids.length+' من الأبناء بـ '+L.parent.name);await load();openInfo(p.id)}catch(e){toast('تعذّر الربط، حاول تاني')}}
@@ -791,7 +823,67 @@ function renderDash(){
   const miss=[['من غير سنة ميلاد',L.filter(p=>!p.birth).length],['من غير شهر ميلاد',L.filter(p=>!p.birthMonth).length],['من غير اسم الأم',L.filter(p=>!P[p.motherId]&&hasParents(p)).length],['من غير مكان أو عمل',L.filter(p=>!p.place).length],['متجوّزين ومش متسجّل الزوج/ة',L.filter(p=>allKids(p.id).length&&!spouses(p).length).length]];
   $('dMissing').innerHTML=miss.map(([l,c])=>bar(l,c,n,'rose')).join('');
 }
-function route(){const d=location.hash==='#dashboard';document.body.classList.toggle('dash',d);$('tabDash').toggleAttribute('aria-current',d);$('tabTree').toggleAttribute('aria-current',!d);if(d)renderDash()}
+function route(){const h=location.hash,d=h==='#dashboard',r=h==='#relation';document.body.classList.toggle('dash',d);document.body.classList.toggle('relv',r);$('tabDash').toggleAttribute('aria-current',d);$('tabRel').toggleAttribute('aria-current',r);$('tabTree').toggleAttribute('aria-current',!d&&!r);if(d)renderDash();if(r)renderRel()}
+/* relation finder */
+function upMap(p){ // BFS up through both parents: id -> {d, next: child toward p}
+  const m=new Map([[p.id,{d:0,next:null}]]),q=[p];
+  while(q.length){const x=q.shift(),dx=m.get(x.id).d;for(const par of [P[x.fatherId],P[x.motherId]])if(par&&!m.has(par.id)){m.set(par.id,{d:dx+1,next:x.id});q.push(par)}}
+  return m;
+}
+function chainDown(m,topId){const out=[];let c=topId;while(c){out.push(P[c]);c=m.get(c).next}return out}
+const ofG=(p,mWord,fWord)=>p.gender==='f'?fWord:mWord;
+function relName(a,b,A,B,lca){ // what b is to a (noun, e.g. "ابن عم")
+  const da=A.get(lca).d,db=B.get(lca).d,ca=chainDown(A,lca),cb=chainDown(B,lca);
+  const aPar=da>=1?ca[da-1]:null,bPar=db>=1?cb[db-1]:null;
+  const g=(p,m,f)=>p&&p.gender==='f'?f:m;
+  const sib=p=>g(p,'أخ','أخت');
+  const cousin=(ap,bp)=>ap.gender==='m'?(bp.gender==='m'?'عم':'عمة'):(bp.gender==='m'?'خال':'خالة');
+  if(da===0){if(db===1)return g(b,'ابن','بنت');if(db===2)return g(b,'حفيد','حفيدة');if(db===3)return g(b,'ابن حفيد','بنت حفيد');if(db===4)return g(b,'حفيد حفيد','حفيدة حفيد');return g(b,'حفيد بعيد','حفيدة بعيدة')+` (${db} أجيال تحت) لـ`}
+  if(db===0){if(da===1)return g(b,'أبو','أم');if(da===2)return g(b,'جد','جدة')+(aPar.gender==='m'?' (أبو الأب)':' (أبو الأم)').replace('أبو',g(b,'أبو','أم'));if(da===3)return g(b,'جد','جدة')+' '+g(aPar,'الأب','الأم');if(da===4)return g(b,'جد','جدة')+' الجد';return g(b,'جد بعيد','جدة بعيدة')+` (${da} أجيال فوق) لـ`}
+  if(da===1&&db===1){const full=a.fatherId&&a.fatherId===b.fatherId&&a.motherId&&a.motherId===b.motherId;return sib(b)+(full?g(b,' شقيق',' شقيقة'):a.fatherId&&a.fatherId===b.fatherId?' من الأب':' من الأم')}
+  if(da===1&&db===2)return g(b,'ابن','بنت')+' '+sib(bPar);
+  if(da===2&&db===1){const t=cousin(aPar,b);return t}
+  if(da===2&&db===2)return g(b,'ابن','بنت')+' '+cousin(aPar,bPar);
+  if(da===1&&db===3)return g(b,'حفيد','حفيدة')+' '+sib(cb[1]);
+  if(da===3&&db===1)return cousin(ca[1],b)+' '+g(aPar,'الأب','الأم');
+  if(da===2&&db===3)return g(b,'ابن','بنت')+' '+g(bPar,'ابن','بنت')+' '+cousin(aPar,cb[1]);
+  if(da===3&&db===2)return g(b,'ابن','بنت')+' '+cousin(ca[1],bPar)+' '+g(aPar,'الأب','الأم');
+  if(da===3&&db===3)return g(b,'ابن','بنت')+' '+cousin(ca[1],cb[1])+' '+g(aPar,'الأب','الأم');
+  return 'قريب من بعيد';
+}
+function renderRel(){
+  const selA=$('relA'),selB=$('relB'),va=selA.value,vb=selB.value;
+  const list=all().slice().sort((x,y)=>x.name.localeCompare(y.name,'ar'));
+  const html='<option value=""></option>'+list.map(p=>`<option value="${esc(p.id)}">${esc(nasab(p).split(' ').slice(0,7).join(' '))}</option>`).join('');
+  if(selA.options.length!==list.length+1){selA.innerHTML=html;selB.innerHTML=html;selA.value=va;selB.value=vb;syncCombo(selA);syncCombo(selB)}
+  const a=P[selA.value],b=P[selB.value],out=$('relOut');
+  if(!a||!b){out.innerHTML='<p class="note">اختار الاسمين عشان تظهر النتيجة.</p>';return}
+  if(a.id===b.id){out.innerHTML='<p class="note">اختار شخصين مختلفين.</p>';return}
+  const A=upMap(a),B=upMap(b);let lca=null,best=1e9;
+  A.forEach((v,id)=>{if(B.has(id)){const sc=v.d+B.get(id).d*1.001;if(sc<best){best=sc;lca=id}}});
+  const married=spouseIds(a).includes(b.id);
+  const sh=p=>{const f=P[p.fatherId];return p.name+(f?(p.gender==='f'?' بنت ':' بن ')+f.name:'')};
+  const facts=[];
+  if(married)facts.push(['متجوزين',ofG(a,'جوزها','مراته').replace('جوزها',ofG(b,'جوزها','مراته'))]);
+  genMemo.clear();const ga=genOf(a),gb=genOf(b);
+  facts.push(['الجيل',ga===gb?`الاتنين من نفس الجيل (${ord[ga-1]||ga})`:`${a.name}: ${ord[ga-1]||ga} · ${b.name}: ${ord[gb-1]||gb}`]);
+  const ka=new Set(allKids(a.id).map(x=>x.id)),common=allKids(b.id).filter(x=>ka.has(x.id));
+  if(common.length)facts.push(['أولاد مشتركين',common.map(x=>x.name).join('، ')]);
+  if(a.birth&&b.birth)facts.push(['فرق السن',Math.abs(a.birth-b.birth)+' سنة']);
+  if(a.name.trim()===b.name.trim())facts.push(['الاسم','الاتنين اسمهم '+a.name]);
+  if(!lca){
+    out.innerHTML=`<div class="relhead"><div class="big">${esc(sh(a))} و ${esc(sh(b))}</div><p>${married?'متجوزين، بس ':''}مافيش جد مشترك متسجّل بينهم في الشجرة${!hasParents(a)||!hasParents(b)?'، لأن واحد منهم من برّه العيلة أو أهله مش متسجّلين':''}.</p></div>`+factsHTML(facts);return;
+  }
+  const rel=relName(a,b,A,B,lca),da=A.get(lca).d,db=B.get(lca).d,g=P[lca];
+  const head=`<b>${esc(sh(b))}</b> ${b.gender==='f'?'تبقى':'يبقى'} ${esc(rel)} ${esc(sh(a))}`;
+  const ca=chainDown(A,lca),cb=chainDown(B,lca);
+  const chainH=(c,who)=>`<div class="card"><h3>من ${esc(who.name)} لحد الجد المشترك</h3><div class="chain">${c.map((p,i)=>`${i?'<span class="ar">↓</span>':''}<button class="st ${i===0?'top':''} ${i===c.length-1?'me':''}" data-open="${esc(p.id)}" style="cursor:pointer">${esc(p.name)}</button>`).join('')}</div><p class="note" style="text-align:start;margin-top:10px">${c.length-1} ${c.length-1===1?'جيل':'أجيال'}</p></div>`;
+  facts.unshift(['الجد المشترك',sh(g)+(da&&db?` · ${a.name} بعيد عنه ${da} وَ${b.name} بعيد عنه ${db}`:'')]);
+  out.innerHTML=`<div class="relhead"><div class="big">${head}</div><p>${da&&db?'الاتنين بيرجعوا لـ <b style="color:var(--gold)">'+esc(sh(g))+'</b>':''}</p></div>`+factsHTML(facts)+`<div class="paths" style="margin-top:16px">${da?chainH(ca,a):''}${db?chainH(cb,b):''}</div>`;
+}
+const factsHTML=f=>`<div class="card"><ul class="list">${f.map(([k,v])=>`<li><span style="font-weight:700">${esc(k)}</span><small style="text-align:end">${esc(v)}</small></li>`).join('')}</ul></div>`;
+$('relA').addEventListener('change',renderRel);$('relB').addEventListener('change',renderRel);
+$('relSwap').onclick=()=>{const a=$('relA').value;$('relA').value=$('relB').value;$('relB').value=a;syncCombo($('relA'));syncCombo($('relB'));renderRel()};
 addEventListener('hashchange',route);route();
 
 /* boot */
