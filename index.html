@@ -207,7 +207,7 @@ body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){
   <div class="cards">
     <div class="card wide"><h3>مقارنة الفروع</h3><p class="sub" id="dCmpSub"></p><div class="scroll" id="dCmp"></div></div>
     <div class="card wide"><h3>الأجيال بالتفصيل</h3><p class="sub">أفراد العيلة بس في كل جيل (من غير الأزواج والزوجات اللي من برّه)</p><div class="scroll" id="dGenT"></div></div>
-    <div class="card"><h3>أكتر الناس أحفاد</h3><p class="sub">ولاد الولاد والبنات بس (الجيل التاني)</p><div class="bars" id="dGrand"></div></div>
+    <div class="card"><h3>أكتر الناس أحفاد</h3><p class="sub">ولاد الأبناء المتسجّلين تحت الاسم بس (الجيل التاني)</p><div class="bars" id="dGrand"></div></div>
     <div class="card"><h3>أكتر إخوات في بيت واحد</h3><p class="sub">أكبر عدد إخوات من نفس الأب</p><div class="bars" id="dSibs"></div></div>
     <div class="card"><h3 id="dNamedT">متسمّيين على اسم جدهم</h3><p class="sub">الحفيد اللي واخد اسم جده أبو أبوه</p><ul class="list" id="dNamed"></ul></div>
     <div class="card"><h3>العائلات اللي نسبنا معاها</h3><p class="sub">من أسماء الأزواج والزوجات اللي من برّه العيلة</p><div class="bars" id="dInLaws"></div></div>
@@ -411,10 +411,10 @@ function tableHTML(shown){
 }
 function filterTable(){const q=$('tf').value.trim();document.querySelectorAll('.ptable tbody tr').forEach(r=>{r.hidden=!!q&&!r.dataset.q.includes(q)})}
 let gcMemo=new Map();
-function grandCount(id){ // all descendants after the children (grandkids and below)
+function grandCount(id){ // descendants after the children, counted only as they appear under this person in the tree (no double counting via mothers)
   if(gcMemo.has(id))return gcMemo.get(id);
-  const kidsIds=new Set(allKids(id).map(k=>k.id)),seen=new Set([id,...kidsIds]),st=[...kidsIds];let n=0;
-  while(st.length){const x=st.pop();for(const c of allKids(x))if(!seen.has(c.id)){seen.add(c.id);n++;st.push(c.id)}}
+  const kidsIds=new Set(kids(id).map(k=>k.id)),seen=new Set([id,...kidsIds]),st=[...kidsIds];let n=0;
+  while(st.length){const x=st.pop();for(const c of kids(x))if(!seen.has(c.id)){seen.add(c.id);n++;st.push(c.id)}}
   gcMemo.set(id,n);return n;
 }
 const kidsLbl=n=>n===1?'ابن':n===2?'ابنين':n+(n>2&&n<11?' أبناء':' ابن');
@@ -771,7 +771,7 @@ function renderDash(){
   const gt=gk.map(g=>{const G=M.filter(p=>genOf(p)===g),par=G.filter(p=>allKids(p.id).length);return{g,n:G.length,m:G.filter(p=>p.gender==='m').length,f:G.filter(p=>p.gender==='f').length,a:G.filter(p=>!p.death).length,d:G.filter(p=>p.death).length,k:par.length?(par.reduce((s,p)=>s+allKids(p.id).length,0)/par.length).toFixed(1):'—'}});
   $('dGenT').innerHTML=`<table class="mini"><thead><tr><th>الجيل</th><th>العدد</th><th>ذكور</th><th>إناث</th><th>أحياء</th><th>متوفّين</th><th>متوسط الأبناء</th></tr></thead><tbody>${gt.map(x=>`<tr><td>${ord[x.g-1]||x.g}</td><td><b>${x.n}</b></td><td>${x.m}</td><td>${x.f}</td><td>${x.a}</td><td>${x.d}</td><td>${x.k}</td></tr>`).join('')}</tbody></table>`;
   $('dGirls').innerHTML=gt.filter(x=>x.n>2).map(x=>bar('الجيل '+(ord[x.g-1]||x.g),Math.round(x.f/x.n*100),100,'rose')).join('')+'<p class="note" style="text-align:start">الأرقام نسبة مئوية للبنات</p>';
-  const grand=L.map(p=>({p,c:allKids(p.id).reduce((s,k)=>s+allKids(k.id).length,0)})).filter(x=>x.c).sort((a,b)=>b.c-a.c).slice(0,8),grm=grand[0]?.c||0;
+  const grand=L.map(p=>({p,c:kids(p.id).reduce((s,k)=>s+kids(k.id).length,0)})).filter(x=>x.c).sort((a,b)=>b.c-a.c).slice(0,8),grm=grand[0]?.c||0;
   $('dGrand').innerHTML=grand.length?grand.map(x=>bar(short(x.p),x.c,grm,'gold',x.p.id)).join(''):'<p class="note">—</p>';
   const sib=L.filter(p=>p.gender==='m').map(p=>({p,c:kids(p.id).length})).filter(x=>x.c>1).sort((a,b)=>b.c-a.c).slice(0,8),sbm=sib[0]?.c||0;
   $('dSibs').innerHTML=sib.length?sib.map(x=>bar('ولاد '+short(x.p),x.c,sbm,'',x.p.id)).join(''):'<p class="note">—</p>';
