@@ -387,6 +387,7 @@ function nodeHTML(p,seen){
   return `<li><div class="node ${p.gender==='f'?'f':''} ${p.death?'dead':''}" data-node="${esc(p.id)}">
     <button class="nm" data-open="${esc(p.id)}">${esc(p.name)}</button>
     ${years(p)?`<span class="yr">${esc(years(p))}</span>`:''}
+    ${allKids(p.id).length?`<span class="yr" style="display:block">${kidsLbl(allKids(p.id).length)}${grandCount(p.id)?' · '+grandLbl(grandCount(p.id)):''}</span>`:''}
     ${p.death?`<span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`:''}
     ${sp.length?`<span class="sp">${p.gender==='f'?'زوجها':'زوجته'}: ${sp.map(s=>`<button class="${s.gender==='m'?'m':''}" data-open="${esc(s.id)}">${esc(s.name)}</button>`).join('، ')}</span>`:''}
     ${ks.length?`<button class="tog" data-tog="${esc(p.id)}" aria-label="${closed?'إظهار':'إخفاء'} الأبناء">${closed?'+'+ks.length:'−'}</button>`:''}
@@ -401,15 +402,24 @@ function olHTML(p,depth,seen){
   const ks=kids(p.id);if(!olInit&&depth<2&&ks.length)olOpen.add(p.id);
   const sp=spouses(p),y=years(p);
   const meta=[y,sp.length?(p.gender==='f'?'زوجها: ':'زوجته: ')+sp.map(s=>s.name).join('، '):''].filter(Boolean).join(' · ');
-  return `<details data-ol="${esc(p.id)}" class="${p.gender==='f'?'f':''} ${p.death?'dead':''} ${ks.length?'':'leaf'}" ${olOpen.has(p.id)?'open':''}><summary><span class="arw">‹</span><button class="nm2" data-open="${esc(p.id)}">${esc(p.name)}</button>${p.death?`<span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`:''}${meta?`<span class="meta">${esc(meta)}</span>`:''}${ks.length?`<span class="cnt">${ks.length} ${ks.length>2&&ks.length<11?'أبناء':'ابن'}</span>`:''}</summary>${ks.map(k=>olHTML(k,depth+1,seen)).join('')}</details>`;
+  return `<details data-ol="${esc(p.id)}" class="${p.gender==='f'?'f':''} ${p.death?'dead':''} ${ks.length?'':'leaf'}" ${olOpen.has(p.id)?'open':''}><summary><span class="arw">‹</span><button class="nm2" data-open="${esc(p.id)}">${esc(p.name)}</button>${p.death?`<span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`:''}${meta?`<span class="meta">${esc(meta)}</span>`:''}${ks.length?`<span class="cnt">${kidsLbl(allKids(p.id).length)}${grandCount(p.id)?' · '+grandLbl(grandCount(p.id)):''}</span>`:''}</summary>${ks.map(k=>olHTML(k,depth+1,seen)).join('')}</details>`;
 }
 function tableHTML(shown){
   genMemo.clear();const ids=new Set();const walk=(p)=>{if(ids.has(p.id))return;ids.add(p.id);kids(p.id).forEach(walk);spouses(p).forEach(s=>ids.add(s.id))};shown.forEach(walk);
   const rows=[...ids].map(i=>P[i]).filter(Boolean).sort((a,b)=>genOf(a)-genOf(b)||a.name.localeCompare(b.name,'ar'));
-  return `<div class="scroll"><table class="ptable"><thead><tr><th>الاسم</th><th>الجيل</th><th>الميلاد والعمر</th><th>الأب</th><th>الأم</th><th>الزوج/ة</th><th>الأبناء</th></tr></thead><tbody>${rows.map(p=>`<tr class="${p.death?'dead':''}" data-q="${esc(nasab(p))}"><td><button data-open="${esc(p.id)}">${esc(p.name)}</button>${p.death?` <span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`:''}</td><td data-l="الجيل">${genOf(p)}</td><td data-l="الميلاد">${esc(years(p))}</td><td data-l="الأب">${P[p.fatherId]?esc(nasab(P[p.fatherId]).split(' ').slice(0,3).join(' ')):''}</td><td data-l="الأم">${P[p.motherId]?esc(P[p.motherId].name):''}</td><td data-l="الزوج/ة">${esc(spouses(p).map(s=>s.name).join('، '))}</td><td data-l="الأبناء">${allKids(p.id).length||''}</td></tr>`).join('')}</tbody></table></div>`;
+  return `<div class="scroll"><table class="ptable"><thead><tr><th>الاسم</th><th>الجيل</th><th>الميلاد والعمر</th><th>الأب</th><th>الأم</th><th>الزوج/ة</th><th>الأبناء</th><th>الأحفاد</th></tr></thead><tbody>${rows.map(p=>`<tr class="${p.death?'dead':''}" data-q="${esc(nasab(p))}"><td><button data-open="${esc(p.id)}">${esc(p.name)}</button>${p.death?` <span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`:''}</td><td data-l="الجيل">${genOf(p)}</td><td data-l="الميلاد">${esc(years(p))}</td><td data-l="الأب">${P[p.fatherId]?esc(nasab(P[p.fatherId]).split(' ').slice(0,3).join(' ')):''}</td><td data-l="الأم">${P[p.motherId]?esc(P[p.motherId].name):''}</td><td data-l="الزوج/ة">${esc(spouses(p).map(s=>s.name).join('، '))}</td><td data-l="الأبناء">${allKids(p.id).length||''}</td><td data-l="الأحفاد">${grandCount(p.id)||''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function filterTable(){const q=$('tf').value.trim();document.querySelectorAll('.ptable tbody tr').forEach(r=>{r.hidden=!!q&&!r.dataset.q.includes(q)})}
-function render(){
+let gcMemo=new Map();
+function grandCount(id){ // all descendants after the children (grandkids and below)
+  if(gcMemo.has(id))return gcMemo.get(id);
+  const kidsIds=new Set(allKids(id).map(k=>k.id)),seen=new Set([id,...kidsIds]),st=[...kidsIds];let n=0;
+  while(st.length){const x=st.pop();for(const c of allKids(x))if(!seen.has(c.id)){seen.add(c.id);n++;st.push(c.id)}}
+  gcMemo.set(id,n);return n;
+}
+const kidsLbl=n=>n===1?'ابن':n===2?'ابنين':n+(n>2&&n<11?' أبناء':' ابن');
+const grandLbl=n=>n===1?'حفيد':n===2?'حفيدين':n+(n>2&&n<11?' أحفاد':' حفيد');
+function render(){gcMemo=new Map();
   const list=all(),roots=list.filter(isRoot).sort((a,b)=>count(b.id)-count(a.id));
   const sel=$('rootSel'),cur=sel.value||'all';
   sel.innerHTML=`<option value="all">كل العائلة</option>`+roots.map(r=>`<option value="${esc(r.id)}">فرع ${esc(r.name)} (${count(r.id)})</option>`).join('')
@@ -465,7 +475,7 @@ function openInfo(id){
   ${p.notes?`<p>${esc(p.notes)}</p>`:''}
   <div class="rel"><h3>الوالدان</h3>${chips([f,m].filter(Boolean))}</div>
   <div class="rel"><h3>${p.gender==='f'?'الزوج':'الزوجة'}</h3>${chips(spouses(p),true)}</div>
-  <div class="rel"><h3>الأبناء (${allKids(p.id).length})</h3>${chips(allKids(p.id))}</div>
+  <div class="rel"><h3>الأبناء (${allKids(p.id).length})${grandCount(p.id)?` · الأحفاد (${grandCount(p.id)})`:''}</h3>${chips(allKids(p.id))}</div>
   <div class="rel"><h3>الإخوة (${sibs.length})</h3>${chips(sibs)}</div>
   ${(()=>{const L=kidsToLink(p);return L?`<button class="btn-gold" style="width:100%;margin-top:10px" data-act="linkkids">اربط ${esc(L.parent.name)} ${L.parent.gender==='f'?'كأم':'كأب'} لأبناء ${esc(L.partner.name)} (${L.kids.length})</button>`:''})()}
   <div class="acts">${admin?'<button data-act="edit">تعديل</button>':''}<button data-act="child">+ ابن / ابنة</button><button data-act="spouse">+ ${p.gender==='f'?'زوج جديد':'زوجة جديدة'}</button><button data-act="pickspouse">ربط ${p.gender==='f'?'بزوج':'بزوجة'} من الشجرة</button>${!f?'<button data-act="father">+ الأب</button>':''}${!m?'<button data-act="mother">+ الأم</button>':''}<button data-act="branch">عرض فرعه</button>${admin?(delPending===p.id?`<button class="danger sure" data-act="del">تأكيد حذف ${esc(whoIs(p))}</button><button data-act="nodel">إلغاء</button>`:'<button class="danger" data-act="del">حذف</button>'):''}</div>`;
