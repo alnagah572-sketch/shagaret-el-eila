@@ -830,6 +830,14 @@ function upMap(p){ // BFS up through both parents: id -> {d, next: child toward 
   while(q.length){const x=q.shift(),dx=m.get(x.id).d;for(const par of [P[x.fatherId],P[x.motherId]])if(par&&!m.has(par.id)){m.set(par.id,{d:dx+1,next:x.id});q.push(par)}}
   return m;
 }
+function upMapVia(p,side){ // like upMap but the first step only through father ('f') or mother ('m')
+  const par=side==='f'?P[p.fatherId]:P[p.motherId];if(!par)return null;
+  const m=new Map([[p.id,{d:0,next:null}],[par.id,{d:1,next:p.id}]]),q=[par];
+  while(q.length){const x=q.shift(),dx=m.get(x.id).d;for(const pp of [P[x.fatherId],P[x.motherId]])if(pp&&!m.has(pp.id)){m.set(pp.id,{d:dx+1,next:x.id});q.push(pp)}}
+  return m;
+}
+function upMapPat(p){const m=new Map([[p.id,{d:0,next:null}]]);let x=p;while(P[x.fatherId]&&!m.has(x.fatherId)){m.set(x.fatherId,{d:m.get(x.id).d+1,next:x.id});x=P[x.fatherId]}return m}
+function nearest(A,B){let lca=null,best=1e9;A.forEach((v,id)=>{if(B.has(id)){const sc=v.d+B.get(id).d*1.001;if(sc<best){best=sc;lca=id}}});return lca}
 function chainDown(m,topId){const out=[];let c=topId;while(c){out.push(P[c]);c=m.get(c).next}return out}
 const ofG=(p,mWord,fWord)=>p.gender==='f'?fWord:mWord;
 function relName(a,b,A,B,lca){ // what b is to a (noun, e.g. "ابن عم")
@@ -848,8 +856,9 @@ function relName(a,b,A,B,lca){ // what b is to a (noun, e.g. "ابن عم")
   if(da===3&&db===1)return cousin(ca[1],b)+' '+g(aPar,'الأب','الأم');
   if(da===2&&db===3)return g(b,'ابن','بنت')+' '+g(bPar,'ابن','بنت')+' '+cousin(aPar,cb[1]);
   if(da===3&&db===2)return g(b,'ابن','بنت')+' '+cousin(ca[1],bPar)+' '+g(aPar,'الأب','الأم');
-  if(da===3&&db===3)return g(b,'ابن','بنت')+' '+cousin(ca[1],cb[1])+' '+g(aPar,'الأب','الأم');
-  return 'قريب من بعيد';
+  if(da===3&&db===3)return g(b,'ابن','بنت')+' '+g(bPar,'ابن','بنت')+' '+cousin(ca[1],cb[1])+' '+g(aPar,'الأب','الأم');
+  if(da===4&&db===4)return g(b,'من ولاد','من بنات')+' ولاد '+cousin(ca[1],cb[1])+' الجد';
+  return `قريب من الدرجة ${da+db}`;
 }
 function renderRel(){
   const selA=$('relA'),selB=$('relB'),va=selA.value,vb=selB.value;
@@ -859,27 +868,57 @@ function renderRel(){
   const a=P[selA.value],b=P[selB.value],out=$('relOut');
   if(!a||!b){out.innerHTML='<p class="note">اختار الاسمين عشان تظهر النتيجة.</p>';return}
   if(a.id===b.id){out.innerHTML='<p class="note">اختار شخصين مختلفين.</p>';return}
-  const A=upMap(a),B=upMap(b);let lca=null,best=1e9;
-  A.forEach((v,id)=>{if(B.has(id)){const sc=v.d+B.get(id).d*1.001;if(sc<best){best=sc;lca=id}}});
-  const married=spouseIds(a).includes(b.id);
+  const A=upMap(a),B=upMap(b),lca=nearest(A,B);
   const sh=p=>{const f=P[p.fatherId];return p.name+(f?(p.gender==='f'?' بنت ':' بن ')+f.name:'')};
-  const facts=[];
-  if(married)facts.push(['متجوزين',ofG(a,'جوزها','مراته').replace('جوزها',ofG(b,'جوزها','مراته'))]);
+  const married=spouseIds(a).includes(b.id);
   genMemo.clear();const ga=genOf(a),gb=genOf(b);
-  facts.push(['الجيل',ga===gb?`الاتنين من نفس الجيل (${ord[ga-1]||ga})`:`${a.name}: ${ord[ga-1]||ga} · ${b.name}: ${ord[gb-1]||gb}`]);
+  // main branch (son of the first branching ancestor) for each
+  const roots=all().filter(isRoot).sort((x,y)=>count(y.id)-count(x.id));let nd=roots[0],gd=0;while(nd&&kids(nd.id).length===1&&gd++<50)nd=kids(nd.id)[0];
+  const branchOf=p=>{if(!nd)return '';const m=upMap(p);const k=kids(nd.id).find(c=>m.has(c.id));return k?'فرع '+sh(k):(m.has(nd.id)?'':'برّه الفروع الرئيسية')};
+  const facts=[];
+  if(married)facts.push(['متجوزين',`${a.name} و${b.name} ${a.gender===b.gender?'':'زوج وزوجة'}`]);
+  facts.push(['الجيل',ga===gb?`الاتنين من نفس الجيل (${ord[ga-1]||ga})`:`${a.name}: ${ord[ga-1]||ga} · ${b.name}: ${ord[gb-1]||gb} (فرق ${Math.abs(ga-gb)} ${Math.abs(ga-gb)===1?'جيل':'أجيال'})`]);
+  const ba=branchOf(a),bb=branchOf(b);if(ba||bb)facts.push(['الفرع',ba===bb?`الاتنين من ${ba}`:`${a.name}: ${ba||'—'} · ${b.name}: ${bb||'—'}`]);
   const ka=new Set(allKids(a.id).map(x=>x.id)),common=allKids(b.id).filter(x=>ka.has(x.id));
   if(common.length)facts.push(['أولاد مشتركين',common.map(x=>x.name).join('، ')]);
-  if(a.birth&&b.birth)facts.push(['فرق السن',Math.abs(a.birth-b.birth)+' سنة']);
+  if(a.birth&&b.birth)facts.push(['فرق السن',Math.abs(a.birth-b.birth)+' سنة، و'+(a.birth<b.birth?a.name:b.name)+' الأكبر']);
   if(a.name.trim()===b.name.trim())facts.push(['الاسم','الاتنين اسمهم '+a.name]);
-  if(!lca){
-    out.innerHTML=`<div class="relhead"><div class="big">${esc(sh(a))} و ${esc(sh(b))}</div><p>${married?'متجوزين، بس ':''}مافيش جد مشترك متسجّل بينهم في الشجرة${!hasParents(a)||!hasParents(b)?'، لأن واحد منهم من برّه العيلة أو أهله مش متسجّلين':''}.</p></div>`+factsHTML(facts);return;
+  const allCommon=[...A.keys()].filter(id=>B.has(id)).map(id=>({p:P[id],da:A.get(id).d,db:B.get(id).d})).sort((x,y)=>(x.da+x.db)-(y.da+y.db));
+  if(allCommon.length)facts.push(['عدد الأجداد المشتركين',allCommon.length+(allCommon.length>1?' أجداد':' جد')+' متسجّلين']);
+  // per-side relations
+  const side=(ps,pa)=>ps==='f'?'ناحية أبو '+pa.name:'ناحية أم '+pa.name;
+  const sideRows=[];
+  for(const sa of ['f','m'])for(const sb of ['f','m']){
+    const Ax=upMapVia(a,sa),Bx=upMapVia(b,sb);if(!Ax||!Bx)continue;
+    const L2=nearest(Ax,Bx);if(!L2)continue;
+    sideRows.push({sa,sb,lca:L2,rel:relName(a,b,Ax,Bx,L2),da:Ax.get(L2).d,db:Bx.get(L2).d,ca:chainDown(Ax,L2),cb:chainDown(Bx,L2)});
   }
-  const rel=relName(a,b,A,B,lca),da=A.get(lca).d,db=B.get(lca).d,g=P[lca];
-  const head=`<b>${esc(sh(b))}</b> ${b.gender==='f'?'تبقى':'يبقى'} ${esc(rel)} ${esc(sh(a))}`;
-  const ca=chainDown(A,lca),cb=chainDown(B,lca);
-  const chainH=(c,who)=>`<div class="card"><h3>من ${esc(who.name)} لحد الجد المشترك</h3><div class="chain">${c.map((p,i)=>`${i?'<span class="ar">↓</span>':''}<button class="st ${i===0?'top':''} ${i===c.length-1?'me':''}" data-open="${esc(p.id)}" style="cursor:pointer">${esc(p.name)}</button>`).join('')}</div><p class="note" style="text-align:start;margin-top:10px">${c.length-1} ${c.length-1===1?'جيل':'أجيال'}</p></div>`;
-  facts.unshift(['الجد المشترك',sh(g)+(da&&db?` · ${a.name} بعيد عنه ${da} وَ${b.name} بعيد عنه ${db}`:'')]);
-  out.innerHTML=`<div class="relhead"><div class="big">${head}</div><p>${da&&db?'الاتنين بيرجعوا لـ <b style="color:var(--gold)">'+esc(sh(g))+'</b>':''}</p></div>`+factsHTML(facts)+`<div class="paths" style="margin-top:16px">${da?chainH(ca,a):''}${db?chainH(cb,b):''}</div>`;
+  {const Ap=upMapPat(a),Bp=upMapPat(b),Lp=nearest(Ap,Bp);if(Lp&&Ap.get(Lp).d&&Bp.get(Lp).d)sideRows.unshift({sa:'pat',sb:'pat',lca:Lp,rel:relName(a,b,Ap,Bp,Lp),da:Ap.get(Lp).d,db:Bp.get(Lp).d});}
+  // drop exact duplicates (same ancestor & same distances) keep first
+  const seenK=new Set();const sides=sideRows.filter(r=>{const k=r.lca+'|'+r.da+'|'+r.db+'|'+r.sa+'|'+r.sb;if(seenK.has(k))return false;seenK.add(k);return true});
+  const person=p=>{const f=P[p.fatherId],m=P[p.motherId],sib=all().filter(x=>x.id!==p.id&&((p.fatherId&&x.fatherId===p.fatherId)||(p.motherId&&x.motherId===p.motherId)));
+    const rows=[['النسب',nasab(p)],['الأب',f?sh(f):'مش متسجّل'],['الأم',m?sh(m):'مش متسجّلة'],['الجيل',ord[genOf(p)-1]||genOf(p)],['الإخوة',sib.length?sib.length+': '+sib.slice(0,6).map(x=>x.name).join('، ')+(sib.length>6?'…':''):'—'],['الأبناء',allKids(p.id).length+(grandCount(p.id)?' · الأحفاد '+grandCount(p.id):'')],[p.death?'الوفاة':'العمر',p.death?dateText(p.death,p.deathMonth):(ageText(p)||'—')],[p.gender==='f'?'الزوج':'الزوجة',spouses(p).map(sh).join('، ')||'—']];
+    return `<div class="card"><h3><button style="all:unset;cursor:pointer" data-open="${esc(p.id)}">${esc(sh(p))}</button></h3><ul class="list">${rows.map(([k,v])=>`<li><span style="font-weight:700;white-space:nowrap">${esc(k)}</span><small style="text-align:end">${esc(v)}</small></li>`).join('')}</ul></div>`};
+  const chainH=(c,title,n)=>`<div class="card"><h3>${esc(title)}</h3><div class="chain">${c.map((p,i)=>`${i?'<span class="ar">↓</span>':''}<button class="st ${i===0?'top':''} ${i===c.length-1?'me':''}" data-open="${esc(p.id)}" style="cursor:pointer">${esc(p.name)}</button>`).join('')}</div><p class="note" style="text-align:start;margin-top:10px">${n} ${n===1?'جيل':'أجيال'}</p></div>`;
+  const verb=b.gender==='f'?'تبقى':'يبقى';
+  let H='';
+  if(!lca){
+    H=`<div class="relhead"><div class="big">${esc(sh(a))} و ${esc(sh(b))}</div><p>${married?'متجوزين، بس ':''}مافيش جد مشترك متسجّل بينهم في الشجرة${!hasParents(a)||!hasParents(b)?'، لأن واحد منهم من برّه العيلة أو أهله مش متسجّلين':''}.</p></div>`;
+  }else{
+    const da=A.get(lca).d,db=B.get(lca).d,g=P[lca];
+    facts.unshift(['أقرب جد مشترك',sh(g)+(da&&db?` · بعيد عن ${a.name} ${da} وعن ${b.name} ${db}`:'')],['درجة القرابة',`الدرجة ${da+db} (عدد الخطوات من واحد للتاني عن طريق الجد)`]);
+    H=`<div class="relhead"><div class="big"><b>${esc(sh(b))}</b> ${verb} ${esc(relName(a,b,A,B,lca))} ${esc(sh(a))}</div><p>${da&&db?'الاتنين بيرجعوا لـ <b style="color:var(--gold)">'+esc(sh(g))+'</b>':''}</p></div>`;
+  }
+  H+=`<div class="paths">`+factsHTML(facts)+`</div>`;
+  if(sides.length){
+    H+=`<h2 class="grp" style="font-size:22px;margin:26px 0 12px;padding-bottom:6px;border-bottom:3px solid var(--gold);display:inline-block">القرابة من ناحية الأب والأم</h2><div class="card"><ul class="list">${sides.map(r=>`<li><span>${r.sa==='pat'?'<b>بالنسب (أب عن أب)</b>':`<b>${esc(side(r.sa,a))}</b> مع <b>${esc(side(r.sb,b))}</b>`}</span><small style="text-align:end">${esc(b.name)} ${verb} <b style="color:var(--ink)">${esc(r.rel)}</b> ${esc(a.name)} · الجد: ${esc(sh(P[r.lca]))}</small></li>`).join('')}</ul></div>`;
+    const sidesNo=[];for(const [sa,lab] of [['f','أبو'],['m','أم']]){if(!sides.some(r=>r.sa===sa||(sa==='f'&&r.sa==='pat'))){const par=sa==='f'?P[a.fatherId]:P[a.motherId];sidesNo.push(par?`مافيش قرابة متسجّلة من ناحية ${lab} ${a.name}`:`${lab} ${a.name} مش متسجّل`)}}
+    if(sidesNo.length)H+=`<p class="note" style="text-align:start">${esc(sidesNo.join(' · '))}</p>`;
+  }
+  H+=`<h2 class="grp" style="font-size:22px;margin:26px 0 12px;padding-bottom:6px;border-bottom:3px solid var(--gold);display:inline-block">بيانات الاتنين</h2><div class="paths">${person(a)}${person(b)}</div>`;
+  if(lca){const da=A.get(lca).d,db=B.get(lca).d;H+=`<h2 class="grp" style="font-size:22px;margin:26px 0 12px;padding-bottom:6px;border-bottom:3px solid var(--gold);display:inline-block">الطريق للجد المشترك</h2><div class="paths">${da?chainH(chainDown(A,lca),'من '+a.name+' لحد '+P[lca].name,da):''}${db?chainH(chainDown(B,lca),'من '+b.name+' لحد '+P[lca].name,db):''}</div>`}
+  if(allCommon.length>1)H+=`<h2 class="grp" style="font-size:22px;margin:26px 0 12px;padding-bottom:6px;border-bottom:3px solid var(--gold);display:inline-block">كل الأجداد المشتركين</h2><div class="card"><ul class="list">${allCommon.slice(0,8).map(x=>`<li><span><button data-open="${esc(x.p.id)}">${esc(sh(x.p))}</button></span><small>بعيد عن ${esc(a.name)} ${x.da} · وعن ${esc(b.name)} ${x.db}</small></li>`).join('')}</ul></div>`;
+  out.innerHTML=H;
 }
 const factsHTML=f=>`<div class="card"><ul class="list">${f.map(([k,v])=>`<li><span style="font-weight:700">${esc(k)}</span><small style="text-align:end">${esc(v)}</small></li>`).join('')}</ul></div>`;
 $('relA').addEventListener('change',renderRel);$('relB').addEventListener('change',renderRel);
