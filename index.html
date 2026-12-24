@@ -66,7 +66,7 @@ body:not(.relv) #relv{display:none}
 </style>
 <div class="bar" style="border-top:0">
   <div class="wrap">
-    <select id="modeSel" aria-label="طريقة العرض" style="flex:0 1 190px;font-weight:700"><option value="outline">عرض: قائمة منسدلة</option><option value="tree">عرض: الشجرة</option><option value="table">عرض: جدول الأسماء</option></select>
+    <select id="modeSel" aria-label="طريقة العرض" style="flex:0 1 190px;font-weight:700"><option value="outline">عرض: قائمة منسدلة</option><option value="tree">عرض: الشجرة</option><option value="table">عرض: جدول الأسماء</option><option value="houses">عرض: البيوت</option></select>
     <select id="rootSel" aria-label="ابدأ الشجرة من"></select>
     <div class="sbox">
       <input id="q" type="search" placeholder="ابحث عن اسم…" aria-label="بحث" autocomplete="off">
@@ -142,7 +142,33 @@ body:not(.relv) #relv{display:none}
 .mini{width:100%;border-collapse:collapse;font-size:15px}.mini th{background:var(--soft);text-align:start;padding:8px;font-size:13px;color:var(--mute);white-space:nowrap}.mini td{padding:8px;border-bottom:1px solid var(--soft);white-space:nowrap}.mini td:first-child{font-weight:700}.mini b{color:var(--green)}
 .tfilter{display:block;width:100%;max-width:1100px;margin:0 auto 10px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 12px;color:var(--ink)}
 @media(max-width:700px){.ptable thead{display:none}.ptable tr{display:grid;padding:8px 0;border-bottom:1px solid var(--line)}.ptable td{border:0;padding:3px 10px}.ptable td:empty{display:none}.ptable td:not(:first-child)::before{content:attr(data-l) ': ';color:var(--mute);font-size:13px}}
-body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn){display:none}
+body.m-outline .zoom>button:not(#pdfBtn),body.m-table .zoom>button:not(#pdfBtn),body.m-houses .zoom>button:not(#pdfBtn){display:none}
+.houses{max-width:860px;margin:0 auto}
+.houses button{color:inherit}
+.hstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.hstats div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;font-size:14px;color:var(--mute);line-height:1.4}
+.hstats b{display:block;font-size:24px;line-height:1.2;color:var(--green)}
+.hcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-bottom:12px;color:var(--mute)}
+.hcrumb button{background:none;padding:0 6px;color:var(--green)}
+.hcrumb .back{background:var(--card);border:1px solid var(--line);padding:0 14px;margin-inline-end:6px;color:var(--ink)}
+.hcrumb [aria-current]{padding:0 6px;font-weight:700;color:var(--ink)}
+.hhero{background:var(--deep);color:#fff;border-radius:18px;padding:20px 16px;text-align:center;margin-bottom:14px}
+.hhero svg{width:52px;height:52px}
+.hhero h2{font-size:30px;margin:4px 0 6px}
+.hhero p{margin:0;color:#cfe0d4;font-size:15px}
+.hhero .rip{background:#ffffff26}
+.hhero button{margin-top:12px;background:#ffffff1f;color:#fff}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:12px}
+.hcard{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:150px;padding:14px 10px;background:var(--card);border:2px solid var(--gold);border-radius:18px;font-weight:500;line-height:1.35}
+.hcard svg{width:44px;height:44px}
+.hcard b{font-size:18px}
+.hcard small{font-size:14px;color:var(--mute)}
+.hcard.one{min-height:92px;border:1px solid var(--line);border-top:5px solid var(--green)}
+.hcard.one.f{border-top-color:var(--rose)}
+.hcard.one.dead{border-top-color:#5f5f5f}
+.hcard.hit{animation:hit 1.6s ease 2;outline:3px solid var(--gold)}
+.hsub{font-family:Tajawal,sans-serif;font-size:16px;color:var(--mute);margin:20px 0 10px}
+.hacts{display:grid;gap:10px;margin-top:18px}
 </style>
 <main id="view"><div class="tree" id="tree"></div></main>
 
@@ -442,6 +468,51 @@ function tableHTML(shown){
   return `<div class="scroll"><table class="ptable"><thead><tr><th>الاسم</th><th>الجيل</th><th>الميلاد والعمر</th><th>الأب</th><th>الأم</th><th>الزوج/ة</th><th>الأبناء</th><th>الأحفاد</th></tr></thead><tbody>${rows.map(p=>`<tr class="${p.death?'dead':''}" data-q="${esc(nasab(p))}"><td><button data-open="${esc(p.id)}">${esc(p.name)}</button>${p.death?` <span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`:''}</td><td data-l="الجيل">${genOf(p)}</td><td data-l="الميلاد">${esc(years(p))}</td><td data-l="الأب">${P[p.fatherId]?esc(nasab(P[p.fatherId]).split(' ').slice(0,3).join(' ')):''}</td><td data-l="الأم">${P[p.motherId]?esc(P[p.motherId].name):''}</td><td data-l="الزوج/ة">${esc(spouses(p).map(s=>s.name).join('، '))}</td><td data-l="الأبناء">${allKids(p.id).length||''}</td><td data-l="الأحفاد">${grandCount(p.id)||''}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function filterTable(){const q=$('tf').value.trim();document.querySelectorAll('.ptable tbody tr').forEach(r=>{r.hidden=!!q&&!r.dataset.q.includes(q)})}
+/* houses view: one ancestor at a time, a card for each child's house */
+let hAt=null;
+const icHouse='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 22v19h30V22L24 9z" fill="#f3dfb4"/><path d="M4 24 24 6l20 18" fill="none" stroke="#b5432e" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M20 41V29h8v12z" fill="#1f5c3a"/></svg>';
+const icTree='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 45V24M24 34l-8-7M24 31l8-7" stroke="#b98a4e" stroke-width="4" stroke-linecap="round" fill="none"/><circle cx="24" cy="14" r="11" fill="#5fb184"/><circle cx="13" cy="22" r="8" fill="#4a9a6e"/><circle cx="35" cy="22" r="8" fill="#4a9a6e"/><circle cx="21" cy="12" r="2" fill="#d6a422"/><circle cx="33" cy="21" r="2" fill="#d6a422"/><circle cx="13" cy="23" r="2" fill="#d6a422"/></svg>';
+const ripH=p=>p.death?`<span class="rip">${p.gender==='f'?'رحمها الله':'رحمه الله'}</span>`:'';
+const memLbl=n=>n===1?'فرد واحد':n===2?'فردين':n+(n<11?' أفراد':' فرد');
+const houseLbl=p=>(p.gender==='f'?'أولاد ':'بيت ')+p.name;
+function houseTop(r){let n=r,g=0;while(kids(n.id).length===1&&g++<50)n=kids(n.id)[0];return kids(n.id).length?n:r}
+function houseCard(p){
+  const id=esc(p.id);
+  return kids(p.id).length?`<button class="hcard" data-house="${id}" data-node="${id}">${icHouse}<b>${esc(houseLbl(p))}</b><small>${memLbl(count(p.id))}</small>${ripH(p)}</button>`
+    :`<button class="hcard one ${p.gender==='f'?'f':''} ${p.death?'dead':''}" data-open="${id}" data-node="${id}"><b>${esc(p.name)}</b>${years(p)?`<small>${esc(years(p))}</small>`:''}${ripH(p)}</button>`;
+}
+function housesHTML(shown){
+  const top=houseTop(shown[0]),home=!P[hAt],at=home?top:P[hAt],list=all();
+  const bySize=(a,b)=>count(b.id)-count(a.id),others=home?shown.slice(1):[];
+  const ks=kids(at.id);if(home)ks.sort(bySize);
+  const cards=[...ks.filter(k=>kids(k.id).length),...others.filter(k=>kids(k.id).length)],single=ks.filter(k=>!kids(k.id).length),loose=others.filter(k=>!kids(k.id).length);
+  let H='';
+  if(home&&$('rootSel').value==='all'){
+    const m=list.filter(p=>p.gender==='m').length,st=(v,l)=>`<div><b>${v}</b>${l}</div>`;
+    H+=`<div class="hstats">${st(list.length,'فرد')}${st(cards.length,'بيت')}${st(Math.max(...shown.map(r=>gens(r.id))),'أجيال')}${st(m,'ذكر')}${st(list.length-m,'أنثى')}${st(list.filter(p=>!p.death).length,'على قيد الحياة')}</div>`;
+  }
+  if(!home){
+    const path=[];let c=at,seen=new Set();
+    while(c&&!seen.has(c.id)&&c.id!==top.id){seen.add(c.id);path.unshift(c);c=P[c.fatherId]||P[c.motherId]}
+    const up=path.length>1?path[path.length-2].id:'';
+    H+=`<nav class="hcrumb" aria-label="مكانك في الشجرة"><button class="back" data-house="${esc(up)}">→ رجوع</button><button data-house="">الرئيسية</button>${path.map(x=>'<span aria-hidden="true">‹</span>'+(x===at?`<span aria-current="page">${esc(x.name)}</span>`:`<button data-house="${esc(x.id)}">${esc(x.name)}</button>`)).join('')}</nav>`;
+  }
+  const sp=spouses(at),nas=nasab(at).slice(at.name.length).trim();
+  H+=`<div class="hhero">${home?icTree:icHouse}<h2>${esc(at.name)}</h2>${ripH(at)}<p>${esc([nas,kids(at.id).length?memLbl(count(at.id))+' في الفرع':''].filter(Boolean).join(' · '))}</p>${sp.length?`<p>${at.gender==='f'?'زوجها':'زوجته'}: ${esc(sp.map(s=>s.name).join('، '))}</p>`:''}<button data-open="${esc(at.id)}">${at.gender==='f'?'افتح بطاقتها':'افتح بطاقته'}</button></div>`;
+  if(cards.length)H+=`<div class="hgrid">${cards.map(houseCard).join('')}</div>`;
+  if(single.length)H+=(cards.length?'<h3 class="hsub">أبناء مالهمش أولاد متسجّلين</h3>':'')+`<div class="hgrid">${single.map(houseCard).join('')}</div>`;
+  if(loose.length)H+=`<h3 class="hsub">أسماء مش مربوطة بحد في الشجرة</h3><div class="hgrid">${loose.map(houseCard).join('')}</div>`;
+  if(home)H+=`<div class="hacts" data-html2canvas-ignore><button class="btn-gold" data-hact="tree" style="color:#1d1606">الشجرة كاملة</button><button data-hact="share" style="background:var(--card);border:2px solid var(--green)">مشاركة الشجرة مع العيلة</button></div>`;
+  return H;
+}
+function goHouse(id){hAt=id||null;try{history.pushState({house:hAt},'')}catch(e){}render();$('view').scrollIntoView({block:'start'})}
+addEventListener('popstate',e=>{if(mode!=='houses')return;hAt=e.state?.house||null;render()});
+function setMode(m){mode=m;hAt=null;$('modeSel').value=m;try{localStorage.setItem('ftree.mode',m)}catch(e){}render()}
+async function shareTree(){
+  const url=location.href.split('#')[0];
+  try{if(navigator.share){await navigator.share({title:'شجرة العيلة',url});return}await navigator.clipboard.writeText(url);toast('تم نسخ لينك الشجرة')}
+  catch(e){if(e.name!=='AbortError')toast('تعذّرت المشاركة، انسخ اللينك من المتصفح')}
+}
 let gcMemo=new Map();
 function grandCount(id){ // descendants after the children, counted only as they appear under this person in the tree (no double counting via mothers)
   if(gcMemo.has(id))return gcMemo.get(id);
@@ -465,7 +536,7 @@ function render(){gcMemo=new Map();if(document.body.classList.contains('relv'))s
   if(!ready){tree.innerHTML='<p class="note">جاري تحميل الشجرة…</p>';return}
   if(!list.length){tree.innerHTML=`<div class="empty"><svg viewBox="0 0 200 170" aria-hidden="true"><path d="M100 165V95M100 120 70 95M100 110l32-28M100 95V60" stroke="#7a5a2e" stroke-width="9" stroke-linecap="round" fill="none"/><circle cx="100" cy="55" r="42" fill="#1f5c3a"/><circle cx="62" cy="85" r="28" fill="#2f7a4e"/><circle cx="140" cy="80" r="30" fill="#2f7a4e"/><circle cx="85" cy="40" r="6" fill="#d6a422"/><circle cx="125" cy="62" r="6" fill="#d6a422"/><circle cx="60" cy="80" r="5" fill="#d6a422"/><circle cx="145" cy="85" r="5" fill="#d6a422"/></svg><h2>ابدأ بالجد الأكبر</h2><p>أضف أقدم جد تعرفه، وبعدها أضف أبناءه وأحفاده واحد واحد. كل فرد له بطاقة فيها نسبه وإخوته وأبناؤه.</p><button class="btn-green" data-add>+ إضافة أول فرد</button></div>`;return}
   const shown=sel.value==='all'?roots:[P[sel.value]];
-  tree.className=mode;document.body.classList.remove('m-tree','m-outline','m-table');document.body.classList.add('m-'+mode);
+  tree.className=mode;document.body.classList.remove('m-tree','m-outline','m-table','m-houses');document.body.classList.add('m-'+mode);
   if(mode==='outline'){
     tree.style.zoom=1;
     tree.innerHTML=`<div class="olbar"><button data-ol="open">افتح الكل</button><button data-ol="close">اقفل الكل</button></div>`+shown.map(r=>olHTML(r,0,new Set())).join('');
@@ -473,6 +544,8 @@ function render(){gcMemo=new Map();if(document.body.classList.contains('relv'))s
     tree.style.zoom=1;const keep=$('tf')?.value||'';
     tree.innerHTML=`<input class="tfilter" id="tf" type="search" placeholder="فلتر الجدول بالاسم أو النسب…" aria-label="فلتر">`+tableHTML(shown);
     $('tf').value=keep;if(keep)filterTable();
+  }else if(mode==='houses'){
+    tree.style.zoom=1;tree.innerHTML=housesHTML(shown);
   }else{
     tree.innerHTML=`<ul>${shown.map(r=>nodeHTML(r,new Set())).join('')}</ul>`;
     tree.style.zoom=zoom;$('zFit').textContent=Math.round(zoom*100)+'%';
@@ -581,7 +654,7 @@ async function act(a,p){
   if(a==='child'){const sp=spouses(p);const other=sp.length===1?sp[0].id:null;openForm(null,p.gender==='f'?{motherId:p.id,fatherId:other}:{fatherId:p.id,motherId:other})}
   if(a==='spouse')openForm(null,{gender:p.gender==='f'?'m':'f',spouseAdd:p.id});
   if(a==='father'||a==='mother')openForm(null,{gender:a==='father'?'m':'f'},async np=>{await rpc('link_parent',{child:p.id,parent:np.id})});
-  if(a==='branch'){$('rootSel').insertAdjacentHTML('beforeend',`<option value="${esc(p.id)}">فرع ${esc(p.name)}</option>`);$('rootSel').value=p.id;$('info').close();render()}
+  if(a==='branch'){$('rootSel').insertAdjacentHTML('beforeend',`<option value="${esc(p.id)}">فرع ${esc(p.name)}</option>`);$('rootSel').value=p.id;hAt=null;$('info').close();render()}
   if(a==='del'){
     if(delPending!==p.id){delPending=p.id;openInfo(p.id);return}
     delPending=null;$('info').close();
@@ -684,6 +757,8 @@ $('aForm').addEventListener('submit',async e=>{
 document.addEventListener('click',async e=>{
   const t=e.target.closest('button');if(!t)return;
   if(t.dataset.open){openInfo(t.dataset.open);return}
+  if(t.dataset.house!==undefined){goHouse(t.dataset.house);return}
+  if(t.dataset.hact){t.dataset.hact==='tree'?setMode('tree'):shareTree();return}
   if(t.dataset.tog){const id=t.dataset.tog;collapsed.has(id)?collapsed.delete(id):collapsed.add(id);try{localStorage.setItem('ftree.collapsed',JSON.stringify([...collapsed]))}catch(e){}render();return}
   if(t.hasAttribute('data-close')){t.closest('dialog').close();return}
   if(t.hasAttribute('data-add')){returnTo=null;openForm(null);return}
@@ -696,9 +771,9 @@ document.addEventListener('click',async e=>{
 $('info').addEventListener('close',()=>{delPending=null});
 $('addBtn').onclick=()=>{returnTo=null;openForm(null)};
 $('admBtn').onclick=openAdmin;
-$('rootSel').onchange=render;
+$('rootSel').onchange=()=>{hAt=null;render()};
 $('modeSel').value=mode;
-$('modeSel').onchange=()=>{mode=$('modeSel').value;try{localStorage.setItem('ftree.mode',mode)}catch(e){}render()};
+$('modeSel').onchange=()=>setMode($('modeSel').value);
 $('tree').addEventListener('toggle',e=>{const d=e.target;if(d.tagName!=='DETAILS')return;olInit=true;d.open?olOpen.add(d.dataset.ol):olOpen.delete(d.dataset.ol);saveOl()},true);
 $('tree').addEventListener('input',e=>{if(e.target.id==='tf')filterTable()});
 $('tree').addEventListener('click',e=>{const b=e.target.closest('[data-ol]');if(!b||b.tagName!=='BUTTON')return;olInit=true;document.querySelectorAll('.outline details').forEach(d=>{if(b.dataset.ol==='open'&&!d.classList.contains('leaf')){d.open=true;olOpen.add(d.dataset.ol)}if(b.dataset.ol==='close'){d.open=false;olOpen.delete(d.dataset.ol)}});saveOl()});
@@ -717,7 +792,7 @@ $('results').addEventListener('click',e=>{
   const b=e.target.closest('[data-go]');if(!b)return;e.stopPropagation();
   const id=b.dataset.go;$('results').style.display='none';$('q').value='';
   let c=P[id],seen=new Set();while(c&&!seen.has(c.id)){seen.add(c.id);const par=P[c.fatherId]||P[c.motherId];if(par)collapsed.delete(par.id);c=par}
-  $('rootSel').value='all';render();
+  $('rootSel').value='all';{const par=P[P[id].fatherId]||P[P[id].motherId];hAt=par?par.id:null}render();
   const n=document.querySelector(`[data-node="${CSS.escape(id)}"]`);
   if(n){n.scrollIntoView({behavior:'smooth',block:'center',inline:'center'});n.classList.add('hit');setTimeout(()=>n.classList.remove('hit'),3400)}else openInfo(id);
 });
